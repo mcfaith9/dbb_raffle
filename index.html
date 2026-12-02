@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DBB RAFFLE — Employee Raffle Number Assignment</title>
+    <meta
+      name="description"
+      content="DBB RAFFLE full-screen employee raffle number assignment machine with per-group random number pools and persistent LocalStorage records."
+    />
+    <meta property="og:title" content="DBB RAFFLE — Employee Raffle Number Assignment" />
+    <meta
+      property="og:description"
+      content="DBB RAFFLE full-screen employee raffle number assignment machine with per-group random number pools and persistent LocalStorage records."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./style.css" />
+    <script src="./script.js" defer></script>
+  </head>
+  <body data-active-group="A">
+    <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
+    <div class="stage-shell">
+      <!-- Top Header: Centered Brand + Top-Right Settings -->
+      <header class="stage-header">
+        <div class="header-spacer" aria-hidden="true"></div>
+        <div class="brand-title">DBB RAFFLE</div>
+        <div class="header-right">
+          <button
+            type="button"
+            class="settings-trigger"
+            id="open-settings-btn"
+            aria-haspopup="dialog"
+            aria-controls="settings-modal"
+          >
+            <svg
+              class="settings-icon"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="3"></circle>
+              <path
+                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"
+              ></path>
+            </svg>
+            <span>SETTINGS</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Three-Section Raffle Screen -->
+      <main class="stage-main">
+        <!-- SECTION 1: TOP CENTER - GROUP SELECTION -->
+        <section class="group-selector-section" aria-label="Group selection">
+          <div class="group-button-row" role="tablist" aria-label="Select Raffle Group">
+            <button
+              type="button"
+              role="tab"
+              class="group-btn is-selected"
+              data-group="A"
+              aria-selected="true"
+            >
+              GROUP A
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="group-btn"
+              data-group="B"
+              aria-selected="false"
+            >
+              GROUP B
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="group-btn"
+              data-group="C"
+              aria-selected="false"
+            >
+              GROUP C
+            </button>
+          </div>
+        </section>
+
+        <!-- SECTION 2: CENTER MIDDLE - RANDOMIZER DISPLAY -->
+        <section class="randomizer-center-section" aria-label="Raffle number display">
+          <!-- Searchable Employee Selector for Active Group -->
+          <div class="employee-picker-wrap">
+            <div class="combobox" id="employee-combobox">
+              <div class="combobox-input-shell">
+                <svg
+                  class="combobox-search-icon"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input
+                  type="text"
+                  id="employee-search-input"
+                  class="combobox-input"
+                  placeholder="Select or search employee name..."
+                  autocomplete="off"
+                  spellcheck="false"
+                  role="combobox"
+                  aria-expanded="false"
+                  aria-autocomplete="list"
+                  aria-controls="employee-dropdown-list"
+                  aria-label="Search and select employee"
+                />
+                <button
+                  type="button"
+                  id="clear-selected-employee-btn"
+                  class="combobox-clear-btn"
+                  aria-label="Clear selected employee"
+                  hidden
+                >
+                  ✕
+                </button>
+                <button
+                  type="button"
+                  id="toggle-employee-list-btn"
+                  class="combobox-toggle-btn"
+                  aria-label="Toggle employee list"
+                >
+                  ▾
+                </button>
+              </div>
+              <ul
+                id="employee-dropdown-list"
+                class="combobox-dropdown"
+                role="listbox"
+                aria-label="Employees in selected group"
+                hidden
+              ></ul>
+            </div>
+          </div>
+
+          <!-- Selected Employee Name Display Above Randomizer -->
+          <div class="selected-employee-banner" aria-live="polite">
+            <div class="selected-employee-name" id="stage-employee-name">
+              Select Your Name
+            </div>
+            <div class="selected-employee-meta" id="stage-employee-meta">
+              Group A · Choose a registered employee above to begin
+            </div>
+          </div>
+
+          <!-- Massive Raffle Machine Display Container -->
+          <div class="randomizer-machine" id="randomizer-machine">
+            <div class="machine-bezel-corner tl" aria-hidden="true"></div>
+            <div class="machine-bezel-corner tr" aria-hidden="true"></div>
+            <div class="machine-bezel-corner bl" aria-hidden="true"></div>
+            <div class="machine-bezel-corner br" aria-hidden="true"></div>
+
+            <div class="machine-group-kicker" id="machine-kicker">GROUP A POOL</div>
+            <div class="randomizer-number mono" id="randomizer-number" aria-live="polite">
+              A-000
+            </div>
+            <div class="machine-status-caption" id="machine-caption">
+              Ready for draw
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 3: BOTTOM CENTER - DRAW BUTTON -->
+        <section class="draw-action-section" aria-label="Raffle draw control">
+          <button type="button" class="draw-btn" id="draw-btn" disabled>
+            GET MY RAFFLE NUMBER
+          </button>
+          <p class="draw-feedback" id="draw-feedback" role="status" aria-live="polite"></p>
+        </section>
+      </main>
+    </div>
+
+    <!-- SETTINGS MODAL -->
+    <div
+      id="settings-modal"
+      class="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settings-modal-title"
+      hidden
+    >
+      <div class="settings-panel">
+        <div class="settings-header">
+          <div>
+            <h2 id="settings-modal-title" class="settings-title">Raffle Settings &amp; Administration</h2>
+            <p class="settings-subtitle">
+              Manage employees, group pools, raffle records, CSV imports, and JSON backups.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="icon-close-btn"
+            id="close-settings-btn"
+            aria-label="Close settings"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="settings-tabs" role="tablist" aria-label="Settings sections">
+          <button
+            type="button"
+            role="tab"
+            class="settings-tab is-active"
+            data-settings-tab="employees"
+            aria-selected="true"
+          >
+            Employee Management
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="settings-tab"
+            data-settings-tab="groups"
+            aria-selected="false"
+          >
+            Group Management
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="settings-tab"
+            data-settings-tab="records"
+            aria-selected="false"
+          >
+            Raffle Records &amp; Backup
+          </button>
+        </div>
+
+        <div id="settings-toast" class="settings-alert" role="status" aria-live="polite" hidden></div>
+
+        <div class="settings-body">
+          <!-- TAB 1: EMPLOYEE MANAGEMENT -->
+          <section
+            id="settings-pane-employees"
+            class="settings-pane"
+            aria-label="Employee management"
+          >
+            <div class="settings-two-col">
+              <!-- Add Employee Form -->
+              <div class="settings-card">
+                <h3 class="card-heading">Add Employee</h3>
+                <form id="add-employee-form" class="form-stack" novalidate>
+                  <div class="field-row">
+                    <div class="field-col">
+                      <label for="add-emp-name" class="field-label">Employee Name</label>
+                      <input
+                        type="text"
+                        id="add-emp-name"
+                        class="dark-input"
+                        placeholder="e.g. Juan Dela Cruz"
+                        autocomplete="off"
+                        required
+                      />
+                    </div>
+                    <div class="field-col field-col-sm">
+                      <label for="add-emp-group" class="field-label">Group</label>
+                      <select id="add-emp-group" class="dark-input" required>
+                        <option value="A">Group A</option>
+                        <option value="B">Group B</option>
+                        <option value="C">Group C</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div id="add-emp-error" class="settings-alert is-error" role="alert" hidden></div>
+
+                  <div class="card-actions">
+                    <button type="submit" class="action-btn action-btn-primary">Add Employee</button>
+                    <button type="button" class="action-btn action-btn-ghost" id="load-sample-btn">
+                      Load Sample Employees
+                    </button>
+                  </div>
+                </form>
+              </div>
+
+              <!-- Import CSV -->
+              <div class="settings-card">
+                <div class="card-heading-row">
+                  <h3 class="card-heading">Import Employee List (CSV)</h3>
+                  <button
+                    type="button"
+                    class="action-btn action-btn-ghost action-btn-sm"
+                    id="download-template-btn"
+                  >
+                    Download Template
+                  </button>
+                </div>
+                <form id="csv-import-form" class="form-stack" novalidate>
+                  <div class="field-col">
+                    <label for="csv-file-input" class="field-label">
+                      CSV Columns: <span class="mono">Name, Group</span> (A, B, or C)
+                    </label>
+                    <input
+                      type="file"
+                      id="csv-file-input"
+                      class="dark-file-input"
+                      accept=".csv,text/csv"
+                    />
+                  </div>
+                  <div class="field-col">
+                    <textarea
+                      id="csv-text-input"
+                      class="dark-input dark-textarea mono"
+                      rows="3"
+                      placeholder="Name,Group&#10;Juan Dela Cruz,A&#10;Maria Santos,B&#10;Carlos Reyes,C"
+                    ></textarea>
+                  </div>
+                  <div id="csv-import-report" class="settings-alert" role="status" hidden></div>
+                  <div class="card-actions">
+                    <button type="submit" class="action-btn action-btn-primary">Import CSV</button>
+                    <button type="button" class="action-btn action-btn-ghost" id="clear-csv-btn">
+                      Clear
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+
+            <!-- Employee Directory Table -->
+            <div class="settings-card">
+              <div class="directory-toolbar">
+                <div>
+                  <h3 class="card-heading">Employee Directory</h3>
+                  <p class="card-subtext" id="directory-summary">0 employees registered</p>
+                </div>
+                <div class="directory-filters">
+                  <select id="filter-group-select" class="dark-input input-compact" aria-label="Filter by group">
+                    <option value="ALL">All Groups</option>
+                    <option value="A">Group A</option>
+                    <option value="B">Group B</option>
+                    <option value="C">Group C</option>
+                  </select>
+                  <select id="filter-status-select" class="dark-input input-compact" aria-label="Filter by assignment status">
+                    <option value="ALL">All Status</option>
+                    <option value="ASSIGNED">Assigned</option>
+                    <option value="UNASSIGNED">Unassigned</option>
+                  </select>
+                  <input
+                    type="search"
+                    id="directory-search-input"
+                    class="dark-input input-search"
+                    placeholder="Search name or number..."
+                    aria-label="Search employees"
+                  />
+                </div>
+              </div>
+
+              <div class="table-scroll">
+                <table class="dark-table" aria-label="Employees list">
+                  <thead>
+                    <tr>
+                      <th scope="col">Employee Name</th>
+                      <th scope="col">Group</th>
+                      <th scope="col">Raffle Number</th>
+                      <th scope="col">Status</th>
+                      <th scope="col" class="text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="employee-directory-tbody"></tbody>
+                </table>
+                <div id="employee-directory-empty" class="empty-table-msg" hidden>
+                  No employees match the current filter.
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 2: GROUP MANAGEMENT -->
+          <section
+            id="settings-pane-groups"
+            class="settings-pane"
+            aria-label="Group management"
+            hidden
+          >
+            <div class="group-overview-grid">
+              <div class="group-stat-card" data-group-card="A">
+                <div class="group-stat-head">
+                  <span class="group-card-title accent-A">GROUP A</span>
+                  <span class="group-card-meta mono" id="gm-pool-A">Pool: 100</span>
+                </div>
+                <div class="group-stat-metrics">
+                  <div class="metric-item">
+                    <span class="metric-lbl">Registered</span>
+                    <span class="metric-val mono" id="gm-registered-A">0</span>
+                  </div>
+                  <div class="metric-item">
+                    <span class="metric-lbl">Assigned</span>
+                    <span class="metric-val mono" id="gm-assigned-A">0</span>
+                  </div>
+                  <div class="metric-item">
+                    <span class="metric-lbl">Available</span>
+                    <span class="metric-val mono" id="gm-available-A">100</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="group-stat-card" data-group-card="B">
+                <div class="group-stat-head">
+                  <span class="group-card-title accent-B">GROUP B</span>
+                  <span class="group-card-meta mono" id="gm-pool-B">Pool: 100</span>
+                </div>
+                <div class="group-stat-metrics">
+                  <div class="metric-item">
+                    <span class="metric-lbl">Registered</span>
+                    <span class="metric-val mono" id="gm-registered-B">0</span>
+                  </div>
+                  <div class="metric-item">
+                    <span class="metric-lbl">Assigned</span>
+                    <span class="metric-val mono" id="gm-assigned-B">0</span>
+                  </div>
+                  <div class="metric-item">
+                    <span class="metric-lbl">Available</span>
+                    <span class="metric-val mono" id="gm-available-B">100</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="group-stat-card" data-group-card="C">
+                <div class="group-stat-head">
+                  <span class="group-card-title accent-C">GROUP C</span>
+                  <span class="group-card-meta mono" id="gm-pool-C">Pool: 100</span>
+                </div>
+                <div class="group-stat-metrics">
+                  <div class="metric-item">
+                    <span class="metric-lbl">Registered</span>
+                    <span class="metric-val mono" id="gm-registered-C">0</span>
+                  </div>
+                  <div class="metric-item">
+                    <span class="metric-lbl">Assigned</span>
+                    <span class="metric-val mono" id="gm-assigned-C">0</span>
+                  </div>
+                  <div class="metric-item">
+                    <span class="metric-lbl">Available</span>
+                    <span class="metric-val mono" id="gm-available-C">100</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Pool & Draw Settings -->
+            <div class="settings-card">
+              <h3 class="card-heading">Number Pool &amp; Machine Settings</h3>
+              <form id="machine-settings-form" class="settings-grid-form" novalidate>
+                <div class="field-col">
+                  <label for="pool-size-A" class="field-label">Group A Pool Max</label>
+                  <input type="number" id="pool-size-A" class="dark-input mono" min="1" max="9999" required />
+                </div>
+                <div class="field-col">
+                  <label for="pool-size-B" class="field-label">Group B Pool Max</label>
+                  <input type="number" id="pool-size-B" class="dark-input mono" min="1" max="9999" required />
+                </div>
+                <div class="field-col">
+                  <label for="pool-size-C" class="field-label">Group C Pool Max</label>
+                  <input type="number" id="pool-size-C" class="dark-input mono" min="1" max="9999" required />
+                </div>
+                <div class="field-col">
+                  <label for="draw-duration-sec" class="field-label">Spin Duration (3–5 sec)</label>
+                  <input
+                    type="number"
+                    id="draw-duration-sec"
+                    class="dark-input mono"
+                    min="3"
+                    max="5"
+                    step="0.2"
+                    required
+                  />
+                </div>
+                <div class="field-col field-checkbox-col">
+                  <label class="checkbox-label">
+                    <input type="checkbox" id="confetti-toggle" checked />
+                    <span>Confetti Celebration</span>
+                  </label>
+                </div>
+                <div class="field-col field-submit-col">
+                  <button type="submit" class="action-btn action-btn-primary">Save Settings</button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Per-Group Employee Inspector -->
+            <div class="settings-card">
+              <div class="directory-toolbar">
+                <h3 class="card-heading">Group Roster Breakdown</h3>
+                <div class="mini-tabs" role="tablist" aria-label="Inspect group employees">
+                  <button type="button" role="tab" class="mini-tab is-active" data-gm-group="A" aria-selected="true">
+                    Group A
+                  </button>
+                  <button type="button" role="tab" class="mini-tab" data-gm-group="B" aria-selected="false">
+                    Group B
+                  </button>
+                  <button type="button" role="tab" class="mini-tab" data-gm-group="C" aria-selected="false">
+                    Group C
+                  </button>
+                </div>
+              </div>
+              <div class="table-scroll">
+                <table class="dark-table" aria-label="Selected group employee roster">
+                  <thead>
+                    <tr>
+                      <th scope="col">Employee Name</th>
+                      <th scope="col">Assigned Number</th>
+                      <th scope="col" class="text-right">Timestamp</th>
+                    </tr>
+                  </thead>
+                  <tbody id="gm-roster-tbody"></tbody>
+                </table>
+                <div id="gm-roster-empty" class="empty-table-msg" hidden>
+                  No employees registered in this group yet.
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 3: RAFFLE RECORDS & BACKUP -->
+          <section
+            id="settings-pane-records"
+            class="settings-pane"
+            aria-label="Raffle records and backup"
+            hidden
+          >
+            <div class="settings-card">
+              <div class="directory-toolbar">
+                <div>
+                  <h3 class="card-heading">Data Backup &amp; Export</h3>
+                  <p class="card-subtext">
+                    Export raffle records to CSV or backup and restore the entire LocalStorage state as JSON.
+                  </p>
+                </div>
+                <div class="card-actions">
+                  <button type="button" class="action-btn action-btn-primary" id="export-records-csv-btn">
+                    Export Records CSV
+                  </button>
+                  <button type="button" class="action-btn action-btn-ghost" id="backup-json-btn">
+                    Backup JSON
+                  </button>
+                  <label class="action-btn action-btn-ghost file-btn-label" for="restore-json-input">
+                    Restore JSON
+                    <input type="file" id="restore-json-input" accept=".json,application/json" hidden />
+                  </label>
+                  <button type="button" class="action-btn action-btn-danger" id="reset-all-btn">
+                    Reset All Data
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-card">
+              <div class="directory-toolbar">
+                <div>
+                  <h3 class="card-heading">Raffle Assignment Records</h3>
+                  <p class="card-subtext" id="records-summary">0 raffle numbers assigned</p>
+                </div>
+                <select id="records-group-filter" class="dark-input input-compact" aria-label="Filter records by group">
+                  <option value="ALL">All Groups</option>
+                  <option value="A">Group A</option>
+                  <option value="B">Group B</option>
+                  <option value="C">Group C</option>
+                </select>
+              </div>
+
+              <div class="table-scroll">
+                <table class="dark-table" aria-label="Assigned raffle records">
+                  <thead>
+                    <tr>
+                      <th scope="col">Raffle Number</th>
+                      <th scope="col">Employee Name</th>
+                      <th scope="col">Group</th>
+                      <th scope="col" class="text-right">Assigned At</th>
+                    </tr>
+                  </thead>
+                  <tbody id="records-tbody"></tbody>
+                </table>
+                <div id="records-empty" class="empty-table-msg" hidden>
+                  No raffle numbers have been drawn yet.
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <!-- EDIT EMPLOYEE SUB-MODAL -->
+    <div
+      id="edit-modal"
+      class="modal-backdrop modal-backdrop-top"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="edit-modal-title"
+      hidden
+    >
+      <div class="submodal-card">
+        <div class="settings-header">
+          <h3 id="edit-modal-title" class="settings-title">Edit Employee</h3>
+          <button type="button" class="icon-close-btn" id="edit-close-btn" aria-label="Close">✕</button>
+        </div>
+        <form id="edit-employee-form" class="form-stack" novalidate>
+          <input type="hidden" id="edit-emp-internal-id" />
+          <div class="field-col">
+            <label for="edit-emp-name" class="field-label">Employee Name</label>
+            <input type="text" id="edit-emp-name" class="dark-input" required />
+          </div>
+          <div class="field-col">
+            <label for="edit-emp-group" class="field-label">Group</label>
+            <select id="edit-emp-group" class="dark-input" required>
+              <option value="A">Group A</option>
+              <option value="B">Group B</option>
+              <option value="C">Group C</option>
+            </select>
+            <p id="edit-group-lock-note" class="lock-warning" hidden></p>
+          </div>
+          <div id="edit-modal-error" class="settings-alert is-error" role="alert" hidden></div>
+          <div class="submodal-footer">
+            <button type="button" class="action-btn action-btn-ghost" id="edit-cancel-btn">Cancel</button>
+            <button type="submit" class="action-btn action-btn-primary">Save Changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- CONFIRMATION SUB-MODAL -->
+    <div
+      id="confirm-modal"
+      class="modal-backdrop modal-backdrop-top"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-modal-title"
+      hidden
+    >
+      <div class="submodal-card">
+        <div class="settings-header">
+          <h3 id="confirm-modal-title" class="settings-title">Confirm Action</h3>
+          <button type="button" class="icon-close-btn" id="confirm-close-btn" aria-label="Close">✕</button>
+        </div>
+        <p id="confirm-modal-message" class="confirm-text"></p>
+        <div id="confirm-phrase-wrap" class="field-col" hidden>
+          <label for="confirm-phrase-input" class="field-label">
+            Type <span class="mono">RESET</span> to confirm
+          </label>
+          <input type="text" id="confirm-phrase-input" class="dark-input mono" placeholder="RESET" autocomplete="off" />
+        </div>
+        <div id="confirm-modal-error" class="settings-alert is-error" role="alert" hidden></div>
+        <div class="submodal-footer">
+          <button type="button" class="action-btn action-btn-ghost" id="confirm-cancel-btn">Cancel</button>
+          <button type="button" class="action-btn action-btn-danger" id="confirm-proceed-btn">Confirm</button>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

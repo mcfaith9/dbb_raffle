@@ -1,0 +1,6 @@
+{
+  "name": "DBB RAFFLE",
+  "description": "Employee raffle number assignment system with permanent per-group sequence tracking for Groups A, B, and C.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
