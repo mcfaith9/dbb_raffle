@@ -1,9 +1,13 @@
+import * as XLSX from 'xlsx';
+
 (function () {
   'use strict';
 
   var STORAGE_KEY = 'dbb_raffle_v2';
   var LEGACY_STORAGE_KEY = 'dbb_raffle_v1';
   var VALID_GROUPS = ['A', 'B', 'C'];
+  var MAX_DROPDOWN_OPTIONS = 250;
+  var MAX_TABLE_RENDER_ROWS = 500;
 
   var SAMPLE_EMPLOYEES = [
     { name: 'Juan Dela Cruz', group: 'A' },
@@ -31,7 +35,9 @@
     isDrawing: false,
     activeSettingsTab: 'employees',
     gmInspectGroup: 'A',
-    pendingConfirmAction: null
+    pendingConfirmAction: null,
+    pendingExcelImport: null,
+    isReadingExcel: false
   };
 
   var dom = {};
@@ -567,12 +573,17 @@
       return;
     }
 
-    if (uiState.dropdownHighlightIndex >= filtered.length) {
+    var visibleList =
+      filtered.length > MAX_DROPDOWN_OPTIONS
+        ? filtered.slice(0, MAX_DROPDOWN_OPTIONS)
+        : filtered;
+
+    if (uiState.dropdownHighlightIndex >= visibleList.length) {
       uiState.dropdownHighlightIndex = 0;
     }
 
     var fragment = document.createDocumentFragment();
-    filtered.forEach(function (emp, idx) {
+    visibleList.forEach(function (emp, idx) {
       var li = document.createElement('li');
       li.className = 'combobox-option';
       li.setAttribute('role', 'option');
@@ -601,6 +612,18 @@
       li.appendChild(metaSpan);
       fragment.appendChild(li);
     });
+
+    if (filtered.length > MAX_DROPDOWN_OPTIONS) {
+      var moreLi = document.createElement('li');
+      moreLi.className = 'combobox-empty';
+      moreLi.textContent =
+        'Showing first ' +
+        String(MAX_DROPDOWN_OPTIONS) +
+        ' of ' +
+        String(filtered.length) +
+        ' matches. Type to narrow results.';
+      fragment.appendChild(moreLi);
+    }
 
     dom.employeeDropdownList.appendChild(fragment);
   }
@@ -861,12 +884,19 @@
       return a.name.localeCompare(b.name);
     });
 
+    var visibleRows =
+      filtered.length > MAX_TABLE_RENDER_ROWS
+        ? filtered.slice(0, MAX_TABLE_RENDER_ROWS)
+        : filtered;
+
     dom.directorySummary.textContent =
       String(store.employees.length) +
       ' employee' +
       (store.employees.length === 1 ? '' : 's') +
       ' registered · Showing ' +
-      String(filtered.length);
+      (filtered.length > MAX_TABLE_RENDER_ROWS
+        ? 'first ' + String(MAX_TABLE_RENDER_ROWS) + ' of ' + String(filtered.length)
+        : String(filtered.length));
 
     dom.employeeDirectoryTbody.textContent = '';
 
@@ -874,7 +904,7 @@
       dom.employeeDirectoryEmpty.hidden = false;
       dom.employeeDirectoryEmpty.textContent =
         store.employees.length === 0
-          ? 'No employees registered yet. Add an employee, import CSV, or load sample employees.'
+          ? 'No employees registered yet. Add an employee, import Excel (.xlsx), or load sample employees.'
           : 'No employees match the current search or filter.';
       return;
     }
@@ -882,7 +912,7 @@
     dom.employeeDirectoryEmpty.hidden = true;
     var fragment = document.createDocumentFragment();
 
-    filtered.forEach(function (emp) {
+    visibleRows.forEach(function (emp) {
       var tr = document.createElement('tr');
 
       var tdName = document.createElement('td');
@@ -970,8 +1000,10 @@
 
     dom.gmRosterEmpty.hidden = true;
     var fragment = document.createDocumentFragment();
+    var visibleList =
+      list.length > MAX_TABLE_RENDER_ROWS ? list.slice(0, MAX_TABLE_RENDER_ROWS) : list;
 
-    list.forEach(function (emp) {
+    visibleList.forEach(function (emp) {
       var tr = document.createElement('tr');
 
       var tdName = document.createElement('td');
@@ -1022,7 +1054,9 @@
       ' raffle number' +
       (totalAssigned === 1 ? '' : 's') +
       ' assigned · Showing ' +
-      String(assigned.length);
+      (assigned.length > MAX_TABLE_RENDER_ROWS
+        ? 'first ' + String(MAX_TABLE_RENDER_ROWS) + ' of ' + String(assigned.length)
+        : String(assigned.length));
 
     dom.recordsTbody.textContent = '';
     if (assigned.length === 0) {
@@ -1032,7 +1066,11 @@
 
     dom.recordsEmpty.hidden = true;
     var fragment = document.createDocumentFragment();
-    assigned.forEach(function (emp) {
+    var visibleAssigned =
+      assigned.length > MAX_TABLE_RENDER_ROWS
+        ? assigned.slice(0, MAX_TABLE_RENDER_ROWS)
+        : assigned;
+    visibleAssigned.forEach(function (emp) {
       var tr = document.createElement('tr');
 
       var tdNum = document.createElement('td');
@@ -1060,7 +1098,7 @@
     dom.recordsTbody.appendChild(fragment);
   }
 
-  // Employee CRUD & CSV Import
+  // Employee CRUD & Excel (.xlsx) Import
   function handleAddEmployee(event) {
     event.preventDefault();
     hideAlert(dom.addEmpError);
@@ -1113,100 +1151,234 @@
     showAlert(dom.settingsToast, 'Added ' + name + ' to Group ' + group + '.', 'success');
   }
 
-  function parseCsvRows(text) {
-    var cleanText = String(text || '').replace(/^\uFEFF/, '');
-    var rows = [];
-    var currentRow = [];
-    var currentField = '';
-    var inQuotes = false;
-
-    for (var i = 0; i < cleanText.length; i += 1) {
-      var ch = cleanText.charAt(i);
-      var next = cleanText.charAt(i + 1);
-
-      if (inQuotes) {
-        if (ch === '"' && next === '"') {
-          currentField += '"';
-          i += 1;
-        } else if (ch === '"') {
-          inQuotes = false;
-        } else {
-          currentField += ch;
-        }
-      } else {
-        if (ch === '"') {
-          inQuotes = true;
-        } else if (ch === ',') {
-          currentRow.push(currentField.trim());
-          currentField = '';
-        } else if (ch === '\r' && next === '\n') {
-          currentRow.push(currentField.trim());
-          rows.push(currentRow);
-          currentRow = [];
-          currentField = '';
-          i += 1;
-        } else if (ch === '\n' || ch === '\r') {
-          currentRow.push(currentField.trim());
-          rows.push(currentRow);
-          currentRow = [];
-          currentField = '';
-        } else {
-          currentField += ch;
-        }
-      }
+  function formatExcelDateValue(dateVal) {
+    if (!(dateVal instanceof Date) || Number.isNaN(dateVal.getTime())) return '';
+    var yyyy = dateVal.getFullYear();
+    var mm = String(dateVal.getMonth() + 1).padStart(2, '0');
+    var dd = String(dateVal.getDate()).padStart(2, '0');
+    var hh = String(dateVal.getHours()).padStart(2, '0');
+    var mi = String(dateVal.getMinutes()).padStart(2, '0');
+    var ss = String(dateVal.getSeconds()).padStart(2, '0');
+    if (hh === '00' && mi === '00' && ss === '00') {
+      return yyyy + '-' + mm + '-' + dd;
     }
-
-    if (currentField.length > 0 || currentRow.length > 0) {
-      currentRow.push(currentField.trim());
-      rows.push(currentRow);
-    }
-
-    return rows.filter(function (r) {
-      return r.some(function (cell) {
-        return cell.length > 0;
-      });
-    });
+    return yyyy + '-' + mm + '-' + dd + ' ' + hh + ':' + mi + ':' + ss;
   }
 
-  function handleCsvFileChange(event) {
+  function extractExcelCellText(cell) {
+    if (!cell || cell.t === 'z') return '';
+
+    if (cell.t === 's' || cell.t === 'str') {
+      return String(cell.v !== undefined && cell.v !== null ? cell.v : '').trim();
+    }
+
+    if (cell.t === 'b') {
+      return cell.v ? 'TRUE' : 'FALSE';
+    }
+
+    if (cell.t === 'd') {
+      if (cell.w && !/^#+$/.test(String(cell.w).trim())) {
+        return String(cell.w).trim();
+      }
+      return formatExcelDateValue(cell.v);
+    }
+
+    if (cell.t === 'n') {
+      var fmt = typeof cell.z === 'string' ? cell.z : '';
+      if (fmt && XLSX.SSF && typeof XLSX.SSF.is_date === 'function' && XLSX.SSF.is_date(fmt)) {
+        if (cell.w && !/^#+$/.test(String(cell.w).trim())) {
+          return String(cell.w).trim();
+        }
+        return String(XLSX.SSF.format(fmt, cell.v)).trim();
+      }
+
+      if (cell.w && !/^#+$/.test(String(cell.w).trim())) {
+        var formatted = String(cell.w).trim();
+        if (!/E[+-]\d+$/i.test(formatted) || (fmt && fmt !== 'General')) {
+          return formatted;
+        }
+      }
+
+      return String(cell.v !== undefined && cell.v !== null ? cell.v : '').trim();
+    }
+
+    if (cell.w !== undefined && cell.w !== null && !/^#+$/.test(String(cell.w).trim())) {
+      return String(cell.w).trim();
+    }
+    return String(cell.v !== undefined && cell.v !== null ? cell.v : '').trim();
+  }
+
+  function extractWorksheetRows(ws) {
+    if (!ws) return [];
+    var rowMap = Object.create(null);
+    var rowIndices = [];
+    var keys = Object.keys(ws);
+
+    for (var i = 0; i < keys.length; i += 1) {
+      var key = keys[i];
+      if (key.charCodeAt(0) === 33) continue;
+      var text = extractExcelCellText(ws[key]);
+      if (!text) continue;
+
+      var pos = XLSX.utils.decode_cell(key);
+      if (!rowMap[pos.r]) {
+        rowMap[pos.r] = [];
+        rowIndices.push(pos.r);
+      }
+      rowMap[pos.r][pos.c] = text;
+    }
+
+    rowIndices.sort(function (a, b) {
+      return a - b;
+    });
+
+    var rows = [];
+    for (var j = 0; j < rowIndices.length; j += 1) {
+      var row = rowMap[rowIndices[j]];
+      for (var c = 0; c < row.length; c += 1) {
+        if (row[c] === undefined) row[c] = '';
+      }
+      rows.push(row);
+    }
+
+    return rows;
+  }
+
+  function handleExcelFileChange(event) {
     var file = event.target.files && event.target.files[0];
+    uiState.pendingExcelImport = null;
+    hideAlert(dom.excelImportReport);
+
     if (!file) return;
+
+    if (!/\.xlsx$/i.test(file.name)) {
+      dom.excelFileInput.value = '';
+      showAlert(
+        dom.excelImportReport,
+        'Unsupported file type. Please select an Excel (.xlsx) workbook.',
+        'error'
+      );
+      return;
+    }
+
+    uiState.isReadingExcel = true;
+    dom.importExcelBtn.disabled = true;
+    showAlert(dom.excelImportReport, 'Reading "' + file.name + '"...', 'warning');
 
     var reader = new FileReader();
     reader.onload = function (ev) {
-      dom.csvTextInput.value = String(ev.target.result || '');
-      showAlert(
-        dom.csvImportReport,
-        'Loaded "' + file.name + '". Click Import CSV to apply.',
-        'warning'
-      );
+      uiState.isReadingExcel = false;
+      dom.importExcelBtn.disabled = false;
+
+      try {
+        var buffer = new Uint8Array(ev.target.result);
+        var wb = XLSX.read(buffer, {
+          type: 'array',
+          cellDates: true,
+          cellNF: true
+        });
+
+        if (!wb || !Array.isArray(wb.SheetNames) || wb.SheetNames.length === 0) {
+          showAlert(
+            dom.excelImportReport,
+            'Excel workbook has no worksheets.',
+            'error'
+          );
+          return;
+        }
+
+        var selectedSheet = wb.SheetNames[0];
+        var rows = [];
+        for (var s = 0; s < wb.SheetNames.length; s += 1) {
+          var candidateName = wb.SheetNames[s];
+          var candidateRows = extractWorksheetRows(wb.Sheets[candidateName]);
+          if (candidateRows.length > 0) {
+            selectedSheet = candidateName;
+            rows = candidateRows;
+            break;
+          }
+        }
+
+        if (rows.length === 0) {
+          showAlert(
+            dom.excelImportReport,
+            'No rows found in "' + file.name + '".',
+            'error'
+          );
+          return;
+        }
+
+        uiState.pendingExcelImport = {
+          fileName: file.name,
+          sheetName: selectedSheet,
+          rows: rows
+        };
+
+        showAlert(
+          dom.excelImportReport,
+          'Loaded "' +
+            file.name +
+            '" (Sheet: ' +
+            selectedSheet +
+            ', ' +
+            String(rows.length) +
+            ' row' +
+            (rows.length === 1 ? '' : 's') +
+            '). Click Import Excel to apply.',
+          'warning'
+        );
+      } catch (err) {
+        uiState.pendingExcelImport = null;
+        showAlert(
+          dom.excelImportReport,
+          'Failed to parse "' + file.name + '". Ensure it is a valid .xlsx workbook.',
+          'error'
+        );
+      }
     };
-    reader.readAsText(file);
+
+    reader.onerror = function () {
+      uiState.isReadingExcel = false;
+      dom.importExcelBtn.disabled = false;
+      uiState.pendingExcelImport = null;
+      showAlert(dom.excelImportReport, 'Failed to read the selected Excel file.', 'error');
+    };
+
+    reader.readAsArrayBuffer(file);
   }
 
-  function handleCsvImport(event) {
+  function handleExcelImport(event) {
     event.preventDefault();
-    hideAlert(dom.csvImportReport);
+    if (uiState.isReadingExcel) return;
+
+    hideAlert(dom.excelImportReport);
     hideAlert(dom.settingsToast);
 
-    var raw = dom.csvTextInput.value.trim();
-    if (!raw) {
-      showAlert(dom.csvImportReport, 'Select a CSV file or paste CSV rows first.', 'error');
+    var pending = uiState.pendingExcelImport;
+    if (!pending || !Array.isArray(pending.rows) || pending.rows.length === 0) {
+      showAlert(
+        dom.excelImportReport,
+        'Select an Excel (.xlsx) file first.',
+        'error'
+      );
       return;
     }
 
-    var rows = parseCsvRows(raw);
-    if (rows.length === 0) {
-      showAlert(dom.csvImportReport, 'No rows found in CSV.', 'error');
-      return;
-    }
+    var rows = pending.rows;
 
     // Support both Name,Group (2 cols) and Employee ID,Name,Group (3 cols)
     var firstLower = rows[0].map(function (c) {
-      return c.toLowerCase();
+      return String(c || '').trim().toLowerCase();
     });
     var hasHeader = firstLower.some(function (c) {
-      return c === 'name' || c === 'employee name' || c === 'group' || c === 'employee id';
+      return (
+        c === 'name' ||
+        c === 'employee name' ||
+        c === 'full name' ||
+        c === 'group' ||
+        c === 'raffle group' ||
+        c === 'employee id'
+      );
     });
 
     var startIdx = hasHeader ? 1 : 0;
@@ -1223,6 +1395,15 @@
       colGroup = 2;
     }
 
+    if (startIdx >= rows.length) {
+      showAlert(
+        dom.excelImportReport,
+        'Excel sheet contains a header row but no employee rows.',
+        'error'
+      );
+      return;
+    }
+
     var store = readStore();
     var existingMap = Object.create(null);
     store.employees.forEach(function (emp) {
@@ -1232,6 +1413,7 @@
     var imported = 0;
     var duplicates = 0;
     var invalid = 0;
+    var nowIso = new Date().toISOString();
 
     for (var i = startIdx; i < rows.length; i += 1) {
       var row = rows[i];
@@ -1257,16 +1439,28 @@
         raffleNumber: null,
         numberValue: null,
         assignedAt: null,
-        createdAt: new Date().toISOString()
+        createdAt: nowIso
       });
       imported += 1;
     }
 
     if (imported > 0) {
-      writeStore(store);
+      try {
+        writeStore(store);
+      } catch (err) {
+        showAlert(
+          dom.excelImportReport,
+          'Import failed: browser storage limit exceeded for this dataset size.',
+          'error'
+        );
+        return;
+      }
       renderSettingsAll();
       renderStage();
     }
+
+    dom.excelFileInput.value = '';
+    uiState.pendingExcelImport = null;
 
     var msg = 'Imported ' + String(imported) + ' employee(s)';
     if (duplicates > 0) msg += ', skipped ' + String(duplicates) + ' duplicate(s)';
@@ -1274,7 +1468,7 @@
     msg += '.';
 
     showAlert(
-      dom.csvImportReport,
+      dom.excelImportReport,
       msg,
       imported > 0 && invalid === 0 ? 'success' : imported > 0 ? 'warning' : 'error'
     );
@@ -1331,25 +1525,40 @@
     URL.revokeObjectURL(url);
   }
 
-  function escapeCsvCell(val) {
-    var s = String(val === null || val === undefined ? '' : val);
-    if (/[",\n\r]/.test(s)) {
-      return '"' + s.replace(/"/g, '""') + '"';
+  var EXCEL_MIME_TYPE =
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+  function setTextCellFormat(ws, rowCount, colCount) {
+    for (var r = 0; r < rowCount; r += 1) {
+      for (var c = 0; c < colCount; c += 1) {
+        var addr = XLSX.utils.encode_cell({ r: r, c: c });
+        var cell = ws[addr];
+        if (cell && cell.t !== 'd') {
+          cell.t = 's';
+          cell.z = '@';
+        }
+      }
     }
-    return s;
   }
 
   function handleDownloadTemplate() {
-    var csv = [
-      'Name,Group',
-      'Juan Dela Cruz,A',
-      'Maria Santos,B',
-      'Carlos Reyes,C'
-    ].join('\r\n');
-    downloadFile('dbb-raffle-template.csv', csv, 'text/csv;charset=utf-8;');
+    var rows = [
+      ['Name', 'Group'],
+      ['Juan Dela Cruz', 'A'],
+      ['Maria Santos', 'B'],
+      ['Carlos Reyes', 'C']
+    ];
+    var wb = XLSX.utils.book_new();
+    var ws = XLSX.utils.aoa_to_sheet(rows);
+    setTextCellFormat(ws, rows.length, 2);
+    ws['!cols'] = [{ wch: 26 }, { wch: 12 }];
+    XLSX.utils.book_append_sheet(wb, ws, 'Employees');
+
+    var wbOut = XLSX.write(wb, { bookType: 'xlsx', type: 'array', compression: true });
+    downloadFile('dbb-raffle-template.xlsx', wbOut, EXCEL_MIME_TYPE);
   }
 
-  function handleExportRecordsCsv() {
+  function handleExportRecordsExcel() {
     var store = readStore();
     var assigned = store.employees.filter(function (emp) {
       return Boolean(emp.raffleNumber);
@@ -1360,22 +1569,53 @@
       return;
     }
 
-    var lines = ['Employee Name,Group,Raffle Number,Assigned At'];
-    assigned.forEach(function (emp) {
-      lines.push(
-        [
-          escapeCsvCell(emp.name),
-          escapeCsvCell(emp.group),
-          escapeCsvCell(emp.raffleNumber),
-          escapeCsvCell(emp.assignedAt || '')
-        ].join(',')
-      );
-    });
+    var aoa = [['Employee Name', 'Group', 'Raffle Number', 'Assigned At']];
+    for (var i = 0; i < assigned.length; i += 1) {
+      var emp = assigned[i];
+      var parsedDate = emp.assignedAt ? new Date(emp.assignedAt) : null;
+      var validDate =
+        parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate : '';
 
-    downloadFile('dbb-raffle-records.csv', lines.join('\r\n'), 'text/csv;charset=utf-8;');
+      aoa.push([
+        String(emp.name || ''),
+        String(emp.group || ''),
+        String(emp.raffleNumber || ''),
+        validDate
+      ]);
+    }
+
+    var wb = XLSX.utils.book_new();
+    var ws = XLSX.utils.aoa_to_sheet(aoa, { cellDates: true });
+
+    for (var r = 0; r < aoa.length; r += 1) {
+      for (var c = 0; c < 3; c += 1) {
+        var textAddr = XLSX.utils.encode_cell({ r: r, c: c });
+        var textCell = ws[textAddr];
+        if (textCell) {
+          textCell.t = 's';
+          textCell.z = '@';
+        }
+      }
+      var dateAddr = XLSX.utils.encode_cell({ r: r, c: 3 });
+      var dateCell = ws[dateAddr];
+      if (dateCell) {
+        if (r === 0 || dateCell.t !== 'd') {
+          dateCell.t = 's';
+          dateCell.z = '@';
+        } else {
+          dateCell.z = 'yyyy-mm-dd hh:mm:ss';
+        }
+      }
+    }
+
+    ws['!cols'] = [{ wch: 28 }, { wch: 10 }, { wch: 16 }, { wch: 22 }];
+    XLSX.utils.book_append_sheet(wb, ws, 'Raffle Records');
+
+    var wbOut = XLSX.write(wb, { bookType: 'xlsx', type: 'array', compression: true });
+    downloadFile('dbb-raffle-records.xlsx', wbOut, EXCEL_MIME_TYPE);
     showAlert(
       dom.settingsToast,
-      'Exported ' + String(assigned.length) + ' raffle record(s) to CSV.',
+      'Exported ' + String(assigned.length) + ' raffle record(s) to Excel (.xlsx).',
       'success'
     );
   }
@@ -1736,12 +1976,12 @@
     // Employee Management
     dom.addEmployeeForm.addEventListener('submit', handleAddEmployee);
     dom.loadSampleBtn.addEventListener('click', handleLoadSamples);
-    dom.csvFileInput.addEventListener('change', handleCsvFileChange);
-    dom.csvImportForm.addEventListener('submit', handleCsvImport);
-    dom.clearCsvBtn.addEventListener('click', function () {
-      dom.csvFileInput.value = '';
-      dom.csvTextInput.value = '';
-      hideAlert(dom.csvImportReport);
+    dom.excelFileInput.addEventListener('change', handleExcelFileChange);
+    dom.excelImportForm.addEventListener('submit', handleExcelImport);
+    dom.clearExcelBtn.addEventListener('click', function () {
+      dom.excelFileInput.value = '';
+      uiState.pendingExcelImport = null;
+      hideAlert(dom.excelImportReport);
     });
     dom.downloadTemplateBtn.addEventListener('click', handleDownloadTemplate);
 
@@ -1777,7 +2017,7 @@
     dom.recordsGroupFilter.addEventListener('change', function () {
       renderRaffleRecords(readStore());
     });
-    dom.exportRecordsCsvBtn.addEventListener('click', handleExportRecordsCsv);
+    dom.exportRecordsExcelBtn.addEventListener('click', handleExportRecordsExcel);
     dom.backupJsonBtn.addEventListener('click', handleBackupJson);
     dom.restoreJsonInput.addEventListener('change', handleRestoreJson);
     dom.resetAllBtn.addEventListener('click', requestResetAll);
@@ -1853,11 +2093,11 @@
     dom.addEmpError = document.getElementById('add-emp-error');
     dom.loadSampleBtn = document.getElementById('load-sample-btn');
 
-    dom.csvImportForm = document.getElementById('csv-import-form');
-    dom.csvFileInput = document.getElementById('csv-file-input');
-    dom.csvTextInput = document.getElementById('csv-text-input');
-    dom.csvImportReport = document.getElementById('csv-import-report');
-    dom.clearCsvBtn = document.getElementById('clear-csv-btn');
+    dom.excelImportForm = document.getElementById('excel-import-form');
+    dom.excelFileInput = document.getElementById('excel-file-input');
+    dom.excelImportReport = document.getElementById('excel-import-report');
+    dom.importExcelBtn = document.getElementById('import-excel-btn');
+    dom.clearExcelBtn = document.getElementById('clear-excel-btn');
     dom.downloadTemplateBtn = document.getElementById('download-template-btn');
 
     dom.directorySummary = document.getElementById('directory-summary');
@@ -1880,7 +2120,7 @@
     dom.recordsGroupFilter = document.getElementById('records-group-filter');
     dom.recordsTbody = document.getElementById('records-tbody');
     dom.recordsEmpty = document.getElementById('records-empty');
-    dom.exportRecordsCsvBtn = document.getElementById('export-records-csv-btn');
+    dom.exportRecordsExcelBtn = document.getElementById('export-records-excel-btn');
     dom.backupJsonBtn = document.getElementById('backup-json-btn');
     dom.restoreJsonInput = document.getElementById('restore-json-input');
     dom.resetAllBtn = document.getElementById('reset-all-btn');

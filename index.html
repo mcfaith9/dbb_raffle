@@ -22,7 +22,7 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./style.css" />
-    <script src="./script.js" defer></script>
+    <script type="module" src="./script.js"></script>
   </head>
   <body data-active-group="A">
     <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
@@ -210,7 +210,7 @@
           <div>
             <h2 id="settings-modal-title" class="settings-title">Raffle Settings &amp; Administration</h2>
             <p class="settings-subtitle">
-              Manage employees, group pools, raffle records, CSV imports, and JSON backups.
+              Manage employees, group pools, raffle records, Excel (.xlsx) imports, and JSON backups.
             </p>
           </div>
           <button
@@ -300,10 +300,10 @@
                 </form>
               </div>
 
-              <!-- Import CSV -->
+              <!-- Import Excel (.xlsx) -->
               <div class="settings-card">
                 <div class="card-heading-row">
-                  <h3 class="card-heading">Import Employee List (CSV)</h3>
+                  <h3 class="card-heading">Import Employee List (Excel)</h3>
                   <button
                     type="button"
                     class="action-btn action-btn-ghost action-btn-sm"
@@ -312,30 +312,28 @@
                     Download Template
                   </button>
                 </div>
-                <form id="csv-import-form" class="form-stack" novalidate>
+                <form id="excel-import-form" class="form-stack" novalidate>
                   <div class="field-col">
-                    <label for="csv-file-input" class="field-label">
-                      CSV Columns: <span class="mono">Name, Group</span> (A, B, or C)
+                    <label for="excel-file-input" class="field-label">
+                      Excel (.xlsx) Columns: <span class="mono">Name, Group</span> (A, B, or C)
                     </label>
                     <input
                       type="file"
-                      id="csv-file-input"
+                      id="excel-file-input"
                       class="dark-file-input"
-                      accept=".csv,text/csv"
+                      accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                     />
                   </div>
-                  <div class="field-col">
-                    <textarea
-                      id="csv-text-input"
-                      class="dark-input dark-textarea mono"
-                      rows="3"
-                      placeholder="Name,Group&#10;Juan Dela Cruz,A&#10;Maria Santos,B&#10;Carlos Reyes,C"
-                    ></textarea>
-                  </div>
-                  <div id="csv-import-report" class="settings-alert" role="status" hidden></div>
+                  <p class="card-subtext">
+                    Supports <span class="mono">Name, Group</span> or
+                    <span class="mono">Employee ID, Name, Group</span> columns in the first worksheet.
+                  </p>
+                  <div id="excel-import-report" class="settings-alert" role="status" hidden></div>
                   <div class="card-actions">
-                    <button type="submit" class="action-btn action-btn-primary">Import CSV</button>
-                    <button type="button" class="action-btn action-btn-ghost" id="clear-csv-btn">
+                    <button type="submit" class="action-btn action-btn-primary" id="import-excel-btn">
+                      Import Excel
+                    </button>
+                    <button type="button" class="action-btn action-btn-ghost" id="clear-excel-btn">
                       Clear
                     </button>
                   </div>
@@ -550,12 +548,12 @@
                 <div>
                   <h3 class="card-heading">Data Backup &amp; Export</h3>
                   <p class="card-subtext">
-                    Export raffle records to CSV or backup and restore the entire LocalStorage state as JSON.
+                    Export raffle records to Excel (.xlsx) or backup and restore the entire LocalStorage state as JSON.
                   </p>
                 </div>
                 <div class="card-actions">
-                  <button type="button" class="action-btn action-btn-primary" id="export-records-csv-btn">
-                    Export Records CSV
+                  <button type="button" class="action-btn action-btn-primary" id="export-records-excel-btn">
+                    Export Records (.xlsx)
                   </button>
                   <button type="button" class="action-btn action-btn-ghost" id="backup-json-btn">
                     Backup JSON

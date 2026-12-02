@@ -7,7 +7,7 @@ export default defineConfig(() => {
     plugins: [
       {
         name: 'copy-standalone-assets',
-        apply: 'build',
+        apply: 'build' as const,
         closeBundle(error?: Error): void {
           if (error) {
             return;
@@ -32,6 +32,9 @@ export default defineConfig(() => {
       },
     ],
     server: {
+      host: '0.0.0.0',
+      port: 3000,
+      allowedHosts: true as const,
       hmr: process.env.DISABLE_HMR !== 'true',
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
