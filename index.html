@@ -62,40 +62,8 @@
         </div>
       </header>
 
-      <!-- Main Three-Section Raffle Screen -->
+      <!-- Main Raffle Screen -->
       <main class="stage-main">
-        <!-- SECTION 1: TOP CENTER - GROUP SELECTION -->
-        <section class="group-selector-section" aria-label="Group selection">
-          <div class="group-button-row" role="tablist" aria-label="Select Raffle Group">
-            <button
-              type="button"
-              role="tab"
-              class="group-btn is-selected"
-              data-group="A"
-              aria-selected="true"
-            >
-              GROUP A
-            </button>
-            <button
-              type="button"
-              role="tab"
-              class="group-btn"
-              data-group="B"
-              aria-selected="false"
-            >
-              GROUP B
-            </button>
-            <button
-              type="button"
-              role="tab"
-              class="group-btn"
-              data-group="C"
-              aria-selected="false"
-            >
-              GROUP C
-            </button>
-          </div>
-        </section>
 
         <!-- SECTION 2: CENTER MIDDLE - RANDOMIZER DISPLAY -->
         <section class="randomizer-center-section" aria-label="Raffle number display">
@@ -153,7 +121,7 @@
                 id="employee-dropdown-list"
                 class="combobox-dropdown"
                 role="listbox"
-                aria-label="Employees in selected group"
+                aria-label="Registered employees"
                 hidden
               ></ul>
             </div>
@@ -165,7 +133,7 @@
               Select Your Name
             </div>
             <div class="selected-employee-meta" id="stage-employee-meta">
-              Group A · Choose a registered employee above to begin
+              Choose a registered employee above to begin
             </div>
           </div>
 
@@ -176,9 +144,9 @@
             <div class="machine-bezel-corner bl" aria-hidden="true"></div>
             <div class="machine-bezel-corner br" aria-hidden="true"></div>
 
-            <div class="machine-group-kicker" id="machine-kicker">GROUP A POOL</div>
+            <div class="machine-group-kicker" id="machine-kicker">RAFFLE POOL</div>
             <div class="randomizer-number mono" id="randomizer-number" aria-live="polite">
-              A-000
+              ---
             </div>
             <div class="machine-status-caption" id="machine-caption">
               Ready for draw

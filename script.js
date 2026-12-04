@@ -348,6 +348,14 @@ import * as XLSX from 'xlsx';
     el.hidden = true;
   }
 
+  function getAllEmployees(store) {
+    return store.employees.slice().sort(function (a, b) {
+      var nameCmp = a.name.localeCompare(b.name);
+      if (nameCmp !== 0) return nameCmp;
+      return a.group.localeCompare(b.group);
+    });
+  }
+
   function getEmployeesInGroup(store, group) {
     return store.employees
       .filter(function (emp) {
@@ -461,34 +469,23 @@ import * as XLSX from 'xlsx';
   // Main Stage Rendering
   function renderStage() {
     var store = readStore();
-    var group = uiState.activeGroup;
-    document.body.setAttribute('data-active-group', group);
-
-    // Group buttons
-    document.querySelectorAll('.group-btn').forEach(function (btn) {
-      var g = btn.getAttribute('data-group');
-      var selected = g === group;
-      btn.classList.toggle('is-selected', selected);
-      btn.setAttribute('aria-selected', selected ? 'true' : 'false');
-      btn.disabled = uiState.isDrawing;
-    });
-
-    dom.machineKicker.textContent = 'GROUP ' + group + ' POOL';
-
-    var groupEmployees = getEmployeesInGroup(store, group);
     var selectedEmployee = uiState.selectedEmployeeId
       ? findEmployeeById(store, uiState.selectedEmployeeId)
       : null;
 
-    if (selectedEmployee && selectedEmployee.group !== group) {
-      selectedEmployee = null;
+    if (!selectedEmployee && uiState.selectedEmployeeId) {
       uiState.selectedEmployeeId = null;
     }
+
+    var group = selectedEmployee ? selectedEmployee.group : 'A';
+    uiState.activeGroup = group;
+    document.body.setAttribute('data-active-group', group);
 
     dom.clearSelectedEmployeeBtn.hidden = !selectedEmployee && !dom.employeeSearchInput.value;
 
     if (!uiState.isDrawing) {
       if (selectedEmployee) {
+        dom.machineKicker.textContent = 'GROUP ' + group + ' POOL';
         dom.stageEmployeeName.textContent = selectedEmployee.name;
 
         if (selectedEmployee.raffleNumber) {
@@ -516,22 +513,22 @@ import * as XLSX from 'xlsx';
           dom.drawFeedback.className = 'draw-feedback';
         }
       } else {
+        var totalEmployees = store.employees.length;
+        dom.machineKicker.textContent = 'RAFFLE POOL';
         dom.stageEmployeeName.textContent =
-          groupEmployees.length === 0 ? 'No Employees in Group ' + group : 'Select Your Name';
+          totalEmployees === 0 ? 'No Employees Registered' : 'Select Your Name';
         dom.stageEmployeeMeta.textContent =
-          groupEmployees.length === 0
+          totalEmployees === 0
             ? 'Open SETTINGS in the top-right corner to add or import employees.'
-            : 'Group ' +
-              group +
-              ' · ' +
-              String(groupEmployees.length) +
+            : String(totalEmployees) +
               ' registered employee' +
-              (groupEmployees.length === 1 ? '' : 's');
+              (totalEmployees === 1 ? '' : 's') +
+              ' · Group auto-detected on selection';
         dom.randomizerMachine.classList.add('is-idle');
         dom.randomizerMachine.classList.remove('is-spinning', 'is-revealed');
-        dom.randomizerNumber.textContent = group + '-000';
+        dom.randomizerNumber.textContent = '---';
         dom.machineCaption.textContent =
-          groupEmployees.length === 0 ? 'Add employees in Settings' : 'Ready for draw';
+          totalEmployees === 0 ? 'Add employees in Settings' : 'Ready for draw';
         dom.drawBtn.disabled = true;
         dom.drawBtn.textContent = 'GET MY RAFFLE NUMBER';
         dom.drawFeedback.textContent = '';
@@ -543,11 +540,10 @@ import * as XLSX from 'xlsx';
   }
 
   function renderEmployeeDropdown(store) {
-    var group = uiState.activeGroup;
-    var list = getEmployeesInGroup(store, group);
+    var list = getAllEmployees(store);
     var query = dom.employeeSearchInput.value.trim().toLowerCase();
 
-    // If an employee is already selected and input text matches their name exactly, show full group list when opened
+    // If an employee is already selected and input text matches their name exactly, show full list when opened
     var selectedEmp = uiState.selectedEmployeeId
       ? findEmployeeById(store, uiState.selectedEmployeeId)
       : null;
@@ -567,8 +563,8 @@ import * as XLSX from 'xlsx';
       emptyLi.className = 'combobox-empty';
       emptyLi.textContent =
         list.length === 0
-          ? 'No registered employees in Group ' + group + '. Open Settings to add.'
-          : 'No matching employee found in Group ' + group + '.';
+          ? 'No registered employees yet. Open Settings to add.'
+          : 'No matching employee found.';
       dom.employeeDropdownList.appendChild(emptyLi);
       return;
     }
@@ -602,10 +598,10 @@ import * as XLSX from 'xlsx';
       var metaSpan = document.createElement('span');
       metaSpan.className = 'combobox-option-meta';
       if (emp.raffleNumber) {
-        metaSpan.classList.add('is-assigned');
+        metaSpan.classList.add('is-assigned', 'accent-' + emp.group);
         metaSpan.textContent = emp.raffleNumber;
       } else {
-        metaSpan.textContent = 'Ready';
+        metaSpan.textContent = 'Group ' + emp.group;
       }
 
       li.appendChild(nameSpan);
@@ -646,8 +642,9 @@ import * as XLSX from 'xlsx';
   function selectEmployee(empId) {
     var store = readStore();
     var emp = findEmployeeById(store, empId);
-    if (!emp || emp.group !== uiState.activeGroup) return;
+    if (!emp) return;
 
+    uiState.activeGroup = emp.group;
     uiState.selectedEmployeeId = emp.id;
     dom.employeeSearchInput.value = emp.name;
     closeDropdown();
@@ -662,20 +659,6 @@ import * as XLSX from 'xlsx';
     dom.employeeSearchInput.focus();
   }
 
-  function switchGroup(group) {
-    if (uiState.isDrawing || VALID_GROUPS.indexOf(group) === -1) return;
-    uiState.activeGroup = group;
-    uiState.selectedEmployeeId = null;
-    dom.employeeSearchInput.value = '';
-    closeDropdown();
-
-    var store = readStore();
-    store.settings.selectedGroup = group;
-    writeStore(store);
-
-    renderStage();
-  }
-
   // Draw & Spin Animation
   function handleDrawClick() {
     if (uiState.isDrawing || !uiState.selectedEmployeeId) return;
@@ -683,13 +666,26 @@ import * as XLSX from 'xlsx';
     var store = readStore();
     var employee = findEmployeeById(store, uiState.selectedEmployeeId);
 
-    // 1. Verify employee belongs to selected group
-    if (!employee || employee.group !== uiState.activeGroup) {
-      dom.drawFeedback.textContent =
-        'Selected employee is not registered in Group ' + uiState.activeGroup + '.';
+    // 1. Verify employee exists and has a valid assigned group
+    if (!employee) {
+      uiState.selectedEmployeeId = null;
+      renderStage();
+      dom.drawFeedback.textContent = 'Please select a registered employee first.';
       dom.drawFeedback.className = 'draw-feedback';
       return;
     }
+
+    var empGroup = normalizeGroup(employee.group);
+    if (!empGroup) {
+      dom.drawFeedback.textContent =
+        'Selected employee does not have a valid group assignment.';
+      dom.drawFeedback.className = 'draw-feedback';
+      return;
+    }
+
+    uiState.activeGroup = empGroup;
+    document.body.setAttribute('data-active-group', empGroup);
+    dom.machineKicker.textContent = 'GROUP ' + empGroup + ' POOL';
 
     // 2 & 3. Check if already assigned -> reveal existing number without generating another
     if (employee.raffleNumber) {
@@ -709,24 +705,25 @@ import * as XLSX from 'xlsx';
       return;
     }
 
-    // 4, 5, 6. Randomly select unused number, assign permanently, and save immediately to LocalStorage
-    var chosenNumber = pickRandomUnusedNumber(store, employee.group);
-    var formattedCode = formatRaffleNumber(employee.group, chosenNumber);
+    // 4, 5, 6. Randomly select unused number from employee's group, assign permanently, and save immediately to LocalStorage
+    var chosenNumber = pickRandomUnusedNumber(store, empGroup);
+    var formattedCode = formatRaffleNumber(empGroup, chosenNumber);
     var nowIso = new Date().toISOString();
 
+    employee.group = empGroup;
     employee.numberValue = chosenNumber;
     employee.raffleNumber = formattedCode;
     employee.assignedAt = nowIso;
 
-    if (store.usedNumbers[employee.group].indexOf(chosenNumber) === -1) {
-      store.usedNumbers[employee.group].push(chosenNumber);
+    if (store.usedNumbers[empGroup].indexOf(chosenNumber) === -1) {
+      store.usedNumbers[empGroup].push(chosenNumber);
     }
 
     store.history.unshift({
       id: generateUid('hist'),
       employeeInternalId: employee.id,
       employeeName: employee.name,
-      group: employee.group,
+      group: empGroup,
       raffleNumber: formattedCode,
       assignedAt: nowIso
     });
@@ -734,7 +731,7 @@ import * as XLSX from 'xlsx';
     writeStore(store);
 
     // 7 & 8. Animate the randomizer for 3-5 seconds and reveal the assigned number
-    runSpinAnimation(employee, store.settings.animationDurationMs || 3800, store.settings.poolSize[employee.group] || 100);
+    runSpinAnimation(employee, store.settings.animationDurationMs || 3800, store.settings.poolSize[empGroup] || 100);
   }
 
   function runSpinAnimation(employee, totalDurationMs, poolMax) {
@@ -745,9 +742,6 @@ import * as XLSX from 'xlsx';
     dom.employeeSearchInput.disabled = true;
     dom.clearSelectedEmployeeBtn.disabled = true;
     dom.toggleEmployeeListBtn.disabled = true;
-    document.querySelectorAll('.group-btn').forEach(function (btn) {
-      btn.disabled = true;
-    });
 
     dom.randomizerMachine.classList.remove('is-idle', 'is-revealed');
     dom.randomizerMachine.classList.add('is-spinning');
@@ -818,9 +812,6 @@ import * as XLSX from 'xlsx';
     dom.employeeSearchInput.disabled = false;
     dom.clearSelectedEmployeeBtn.disabled = false;
     dom.toggleEmployeeListBtn.disabled = false;
-    document.querySelectorAll('.group-btn').forEach(function (btn) {
-      btn.disabled = false;
-    });
 
     launchConfetti(employee.group);
     renderEmployeeDropdown(readStore());
@@ -1775,12 +1766,8 @@ import * as XLSX from 'xlsx';
     writeStore(store);
 
     if (uiState.selectedEmployeeId === id) {
-      if (emp.group !== uiState.activeGroup) {
-        uiState.selectedEmployeeId = null;
-        dom.employeeSearchInput.value = '';
-      } else {
-        dom.employeeSearchInput.value = emp.name;
-      }
+      uiState.activeGroup = emp.group;
+      dom.employeeSearchInput.value = emp.name;
     }
 
     closeEditModal();
@@ -1877,13 +1864,6 @@ import * as XLSX from 'xlsx';
 
   // Event Binding
   function bindEvents() {
-    // Group selection buttons
-    document.querySelectorAll('.group-btn').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        switchGroup(btn.getAttribute('data-group'));
-      });
-    });
-
     // Searchable employee combobox
     dom.employeeSearchInput.addEventListener('focus', function () {
       openDropdown();
