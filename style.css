@@ -37,8 +37,8 @@
   --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-body: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --font-christmas: 'Mountains of Christmas', 'Lobster', cursive;
-  --font-christmas-bell: 'Christmas Bell', cursive;
+  --font-christmas: 'Christmas Bell', 'Mountains of Christmas', cursive;
+  --font-stage-festive: 'Mountains of Christmas', 'Lobster', cursive;
 }
 
 @font-face {
@@ -47,6 +47,10 @@
   font-weight: normal;
   font-style: normal;
   font-display: swap;
+}
+
+.christmas-font {
+  font-family: var(--font-christmas);
 }
 
 body[data-active-group='A'] {
@@ -140,7 +144,7 @@ body {
 }
 
 .brand-title {
-  font-family: var(--font-christmas-bell);
+  font-family: var(--font-christmas);
   font-size: clamp(1.75rem, 2.5vw, 2.3rem);
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -188,7 +192,7 @@ body {
   justify-content: space-between;
   gap: 20px;
   padding: 8px 0 8px;
-  font-family: var(--font-christmas);
+  font-family: var(--font-stage-festive);
 }
 
 /* Section 1: Top Center Group Selection */
@@ -312,7 +316,7 @@ body {
   background: transparent;
   border: none;
   color: var(--text-primary);
-  font-family: var(--font-christmas);
+  font-family: var(--font-stage-festive);
   font-size: 17px;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -376,7 +380,7 @@ body {
   border-radius: 8px;
   cursor: pointer;
   color: var(--text-primary);
-  font-family: var(--font-christmas);
+  font-family: var(--font-stage-festive);
   font-size: 16.5px;
   font-weight: 700;
   transition: background-color 120ms ease;
@@ -392,7 +396,7 @@ body {
 }
 
 .combobox-option-meta {
-  font-family: var(--font-christmas);
+  font-family: var(--font-stage-festive);
   font-size: 14.5px;
   font-weight: 700;
   color: var(--text-secondary);
@@ -408,7 +412,7 @@ body {
   padding: 14px 12px;
   text-align: center;
   color: var(--text-secondary);
-  font-family: var(--font-christmas);
+  font-family: var(--font-stage-festive);
   font-size: 15.5px;
   font-weight: 700;
 }
@@ -425,7 +429,7 @@ body {
 }
 
 .selected-employee-name {
-  font-family: var(--font-christmas);
+  font-family: var(--font-stage-festive);
   font-size: clamp(1.85rem, 3.2vw, 2.75rem);
   font-weight: 700;
   letter-spacing: 0.03em;
@@ -435,7 +439,7 @@ body {
 }
 
 .selected-employee-meta {
-  font-family: var(--font-christmas);
+  font-family: var(--font-stage-festive);
   font-size: 17px;
   font-weight: 700;
   color: var(--text-secondary);
@@ -818,7 +822,7 @@ body {
 .machine-group-kicker {
   position: relative;
   z-index: 3;
-  font-family: var(--font-christmas);
+  font-family: var(--font-stage-festive);
   font-size: 16px;
   font-weight: 700;
   letter-spacing: 0.16em;
@@ -829,7 +833,7 @@ body {
 .randomizer-number.mono {
   position: relative;
   z-index: 3;
-  font-family: var(--font-christmas);
+  font-family: var(--font-stage-festive);
   font-size: clamp(4.75rem, 10.8vw, 9rem);
   font-weight: 700;
   line-height: 1;
@@ -852,7 +856,7 @@ body {
 .machine-status-caption {
   position: relative;
   z-index: 3;
-  font-family: var(--font-christmas);
+  font-family: var(--font-stage-festive);
   font-size: 17px;
   font-weight: 700;
   color: var(--text-secondary);
@@ -909,7 +913,7 @@ body {
 .draw-feedback {
   margin: 0;
   min-height: 20px;
-  font-family: var(--font-christmas);
+  font-family: var(--font-stage-festive);
   font-size: 16.5px;
   font-weight: 700;
   color: var(--text-secondary);
