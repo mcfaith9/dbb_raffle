@@ -141,97 +141,176 @@
           <!-- Massive Raffle Machine Display Container -->
           <div class="randomizer-machine" id="randomizer-machine">
             <div class="xmas-marquee-frame" aria-hidden="true">
-              <!-- Top Evergreen Pine Garland with Red Ornaments & Gold Accents -->
-              <div class="xmas-garland-top">
-                <div class="xmas-garland-bough"></div>
-                <div class="xmas-garland-cluster">
-                  <span class="xmas-pine"></span>
-                  <span class="xmas-ornament"></span>
-                  <span class="xmas-gold-accent"></span>
-                </div>
-                <div class="xmas-garland-cluster xmas-cluster-extra">
-                  <span class="xmas-pine"></span>
-                  <span class="xmas-gold-accent"></span>
-                  <span class="xmas-ornament"></span>
-                </div>
-                <div class="xmas-garland-cluster xmas-garland-center">
-                  <span class="xmas-pine"></span>
-                  <span class="xmas-gold-accent"></span>
-                  <span class="xmas-ornament"></span>
-                  <span class="xmas-gold-accent"></span>
-                </div>
-                <div class="xmas-garland-cluster xmas-cluster-extra">
-                  <span class="xmas-pine"></span>
-                  <span class="xmas-ornament"></span>
-                  <span class="xmas-gold-accent"></span>
-                </div>
-                <div class="xmas-garland-cluster">
-                  <span class="xmas-pine"></span>
-                  <span class="xmas-gold-accent"></span>
-                  <span class="xmas-ornament"></span>
-                </div>
-              </div>
+              <!-- Shared SVG Glow Filter & Realistic LED Bulb Symbols -->
+              <svg class="xmas-svg-defs" width="0" height="0" focusable="false">
+                <defs>
+                  <filter id="xmas-bulb-glow" x="-85%" y="-85%" width="270%" height="270%">
+                    <feGaussianBlur in="SourceGraphic" stdDeviation="3.4" result="glowBlur" />
+                    <feMerge>
+                      <feMergeNode in="glowBlur" />
+                      <feMergeNode in="glowBlur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
 
-              <!-- Rounded Corner Bulbs -->
-              <span class="xmas-bulb xmas-bulb-corner tl bulb-red bulb-even"></span>
-              <span class="xmas-bulb xmas-bulb-corner tr bulb-yellow bulb-odd"></span>
-              <span class="xmas-bulb xmas-bulb-corner br bulb-blue bulb-even"></span>
-              <span class="xmas-bulb xmas-bulb-corner bl bulb-green bulb-odd"></span>
+                  <linearGradient id="xmas-socket-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#111827" />
+                    <stop offset="35%" stop-color="#374151" />
+                    <stop offset="70%" stop-color="#1f2937" />
+                    <stop offset="100%" stop-color="#090d16" />
+                  </linearGradient>
 
-              <!-- Top Edge Bulbs -->
+                  <radialGradient id="xmas-grad-red" cx="46%" cy="42%" r="58%">
+                    <stop offset="0%" stop-color="#fff1f2" />
+                    <stop offset="28%" stop-color="#fb7185" />
+                    <stop offset="68%" stop-color="#ef4444" />
+                    <stop offset="100%" stop-color="#991b1b" />
+                  </radialGradient>
+
+                  <radialGradient id="xmas-grad-yellow" cx="46%" cy="42%" r="58%">
+                    <stop offset="0%" stop-color="#fefce8" />
+                    <stop offset="30%" stop-color="#fde047" />
+                    <stop offset="70%" stop-color="#f59e0b" />
+                    <stop offset="100%" stop-color="#b45309" />
+                  </radialGradient>
+
+                  <radialGradient id="xmas-grad-green" cx="46%" cy="42%" r="58%">
+                    <stop offset="0%" stop-color="#f0fdf4" />
+                    <stop offset="28%" stop-color="#4ade80" />
+                    <stop offset="68%" stop-color="#16a34a" />
+                    <stop offset="100%" stop-color="#14532d" />
+                  </radialGradient>
+
+                  <radialGradient id="xmas-grad-blue" cx="46%" cy="42%" r="58%">
+                    <stop offset="0%" stop-color="#eff6ff" />
+                    <stop offset="28%" stop-color="#60a5fa" />
+                    <stop offset="68%" stop-color="#2563eb" />
+                    <stop offset="100%" stop-color="#1e3a8a" />
+                  </radialGradient>
+
+                  <symbol id="xmas-bulb-red" viewBox="0 0 32 44">
+                    <path d="M 13 0 L 13 4 M 19 0 L 19 4" stroke="#0b101b" stroke-width="2.2" />
+                    <rect x="10" y="3" width="12" height="8.5" rx="2.4" fill="url(#xmas-socket-grad)" stroke="#090d16" stroke-width="1" />
+                    <line x1="10.5" y1="6.5" x2="21.5" y2="6.5" stroke="rgba(255,255,255,0.22)" stroke-width="1" />
+                    <path d="M 16 10.5 C 23 10.5, 26.5 16.5, 26.5 24.5 C 26.5 33.5, 21.8 40, 16 40 C 10.2 40, 5.5 33.5, 5.5 24.5 C 5.5 16.5, 9 10.5, 16 10.5 Z" fill="url(#xmas-grad-red)" filter="url(#xmas-bulb-glow)" />
+                    <ellipse cx="16" cy="23.5" rx="4.2" ry="6.5" fill="#ffe4e6" opacity="0.45" />
+                    <path d="M 10.5 17.5 C 9.4 21.5, 9.8 26.2, 11.4 29.5" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" fill="none" opacity="0.9" />
+                    <circle cx="11.3" cy="14.3" r="1.25" fill="#ffffff" opacity="0.92" />
+                  </symbol>
+
+                  <symbol id="xmas-bulb-yellow" viewBox="0 0 32 44">
+                    <path d="M 13 0 L 13 4 M 19 0 L 19 4" stroke="#0b101b" stroke-width="2.2" />
+                    <rect x="10" y="3" width="12" height="8.5" rx="2.4" fill="url(#xmas-socket-grad)" stroke="#090d16" stroke-width="1" />
+                    <line x1="10.5" y1="6.5" x2="21.5" y2="6.5" stroke="rgba(255,255,255,0.22)" stroke-width="1" />
+                    <path d="M 16 10.5 C 23 10.5, 26.5 16.5, 26.5 24.5 C 26.5 33.5, 21.8 40, 16 40 C 10.2 40, 5.5 33.5, 5.5 24.5 C 5.5 16.5, 9 10.5, 16 10.5 Z" fill="url(#xmas-grad-yellow)" filter="url(#xmas-bulb-glow)" />
+                    <ellipse cx="16" cy="23.5" rx="4.2" ry="6.5" fill="#fef9c3" opacity="0.52" />
+                    <path d="M 10.5 17.5 C 9.4 21.5, 9.8 26.2, 11.4 29.5" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" fill="none" opacity="0.92" />
+                    <circle cx="11.3" cy="14.3" r="1.25" fill="#ffffff" opacity="0.94" />
+                  </symbol>
+
+                  <symbol id="xmas-bulb-green" viewBox="0 0 32 44">
+                    <path d="M 13 0 L 13 4 M 19 0 L 19 4" stroke="#0b101b" stroke-width="2.2" />
+                    <rect x="10" y="3" width="12" height="8.5" rx="2.4" fill="url(#xmas-socket-grad)" stroke="#090d16" stroke-width="1" />
+                    <line x1="10.5" y1="6.5" x2="21.5" y2="6.5" stroke="rgba(255,255,255,0.22)" stroke-width="1" />
+                    <path d="M 16 10.5 C 23 10.5, 26.5 16.5, 26.5 24.5 C 26.5 33.5, 21.8 40, 16 40 C 10.2 40, 5.5 33.5, 5.5 24.5 C 5.5 16.5, 9 10.5, 16 10.5 Z" fill="url(#xmas-grad-green)" filter="url(#xmas-bulb-glow)" />
+                    <ellipse cx="16" cy="23.5" rx="4.2" ry="6.5" fill="#dcfce7" opacity="0.44" />
+                    <path d="M 10.5 17.5 C 9.4 21.5, 9.8 26.2, 11.4 29.5" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" fill="none" opacity="0.9" />
+                    <circle cx="11.3" cy="14.3" r="1.25" fill="#ffffff" opacity="0.92" />
+                  </symbol>
+
+                  <symbol id="xmas-bulb-blue" viewBox="0 0 32 44">
+                    <path d="M 13 0 L 13 4 M 19 0 L 19 4" stroke="#0b101b" stroke-width="2.2" />
+                    <rect x="10" y="3" width="12" height="8.5" rx="2.4" fill="url(#xmas-socket-grad)" stroke="#090d16" stroke-width="1" />
+                    <line x1="10.5" y1="6.5" x2="21.5" y2="6.5" stroke="rgba(255,255,255,0.22)" stroke-width="1" />
+                    <path d="M 16 10.5 C 23 10.5, 26.5 16.5, 26.5 24.5 C 26.5 33.5, 21.8 40, 16 40 C 10.2 40, 5.5 33.5, 5.5 24.5 C 5.5 16.5, 9 10.5, 16 10.5 Z" fill="url(#xmas-grad-blue)" filter="url(#xmas-bulb-glow)" />
+                    <ellipse cx="16" cy="23.5" rx="4.2" ry="6.5" fill="#dbeafe" opacity="0.45" />
+                    <path d="M 10.5 17.5 C 9.4 21.5, 9.8 26.2, 11.4 29.5" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" fill="none" opacity="0.9" />
+                    <circle cx="11.3" cy="14.3" r="1.25" fill="#ffffff" opacity="0.92" />
+                  </symbol>
+                </defs>
+              </svg>
+
+              <!-- Continuous Dark Connecting Wire Loop -->
+              <div class="xmas-wire-loop"></div>
+
+              <!-- Rounded Corner SVG Bulbs -->
+              <span class="xmas-bulb xmas-bulb-corner tl bulb-red twinkle-1">
+                <svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-red" /></svg>
+              </span>
+              <span class="xmas-bulb xmas-bulb-corner tr bulb-blue twinkle-4">
+                <svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-blue" /></svg>
+              </span>
+              <span class="xmas-bulb xmas-bulb-corner br bulb-yellow twinkle-2">
+                <svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-yellow" /></svg>
+              </span>
+              <span class="xmas-bulb xmas-bulb-corner bl bulb-red twinkle-1">
+                <svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-red" /></svg>
+              </span>
+
+              <!-- Top Edge Wire & Bulbs -->
               <div class="xmas-bulb-rail xmas-bulb-rail-top">
-                <span class="xmas-bulb bulb-green bulb-odd"></span>
-                <span class="xmas-bulb bulb-blue bulb-even"></span>
-                <span class="xmas-bulb bulb-yellow bulb-odd"></span>
-                <span class="xmas-bulb bulb-red bulb-even"></span>
-                <span class="xmas-bulb bulb-green bulb-odd"></span>
-                <span class="xmas-bulb bulb-blue bulb-even xmas-bulb-extra"></span>
-                <span class="xmas-bulb bulb-yellow bulb-odd xmas-bulb-extra"></span>
-                <span class="xmas-bulb bulb-red bulb-even xmas-bulb-extra"></span>
-                <span class="xmas-bulb bulb-green bulb-odd xmas-bulb-extra"></span>
-                <span class="xmas-bulb bulb-blue bulb-even"></span>
-                <span class="xmas-bulb bulb-yellow bulb-odd"></span>
-                <span class="xmas-bulb bulb-red bulb-even"></span>
-                <span class="xmas-bulb bulb-green bulb-odd"></span>
-                <span class="xmas-bulb bulb-blue bulb-even"></span>
+                <svg class="xmas-rail-cord xmas-rail-cord-h" viewBox="0 0 600 10" preserveAspectRatio="none">
+                  <path d="M 0 8 Q 21 1 43 8 T 86 8 T 129 8 T 171 8 T 214 8 T 257 8 T 300 8 T 343 8 T 386 8 T 429 8 T 471 8 T 514 8 T 557 8 T 600 8" fill="none" stroke="#090d16" stroke-width="2.5" vector-effect="non-scaling-stroke" />
+                </svg>
+                <span class="xmas-bulb bulb-yellow twinkle-2"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-yellow" /></svg></span>
+                <span class="xmas-bulb bulb-green twinkle-3"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-green" /></svg></span>
+                <span class="xmas-bulb bulb-blue twinkle-4"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-blue" /></svg></span>
+                <span class="xmas-bulb bulb-red twinkle-1"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-red" /></svg></span>
+                <span class="xmas-bulb bulb-yellow twinkle-2"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-yellow" /></svg></span>
+                <span class="xmas-bulb bulb-green twinkle-3 xmas-bulb-extra"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-green" /></svg></span>
+                <span class="xmas-bulb bulb-blue twinkle-4 xmas-bulb-extra"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-blue" /></svg></span>
+                <span class="xmas-bulb bulb-red twinkle-1 xmas-bulb-extra"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-red" /></svg></span>
+                <span class="xmas-bulb bulb-yellow twinkle-2 xmas-bulb-extra"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-yellow" /></svg></span>
+                <span class="xmas-bulb bulb-green twinkle-3"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-green" /></svg></span>
+                <span class="xmas-bulb bulb-blue twinkle-4"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-blue" /></svg></span>
+                <span class="xmas-bulb bulb-red twinkle-1"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-red" /></svg></span>
+                <span class="xmas-bulb bulb-yellow twinkle-2"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-yellow" /></svg></span>
+                <span class="xmas-bulb bulb-green twinkle-3"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-green" /></svg></span>
               </div>
 
-              <!-- Right Edge Bulbs -->
+              <!-- Right Edge Wire & Bulbs -->
               <div class="xmas-bulb-rail xmas-bulb-rail-right">
-                <span class="xmas-bulb bulb-red bulb-even"></span>
-                <span class="xmas-bulb bulb-green bulb-odd"></span>
-                <span class="xmas-bulb bulb-blue bulb-even"></span>
-                <span class="xmas-bulb bulb-yellow bulb-odd"></span>
-                <span class="xmas-bulb bulb-red bulb-even"></span>
-                <span class="xmas-bulb bulb-green bulb-odd"></span>
+                <svg class="xmas-rail-cord xmas-rail-cord-v" viewBox="0 0 10 240" preserveAspectRatio="none">
+                  <path d="M 2 0 Q 9 24 2 48 T 2 96 T 2 144 T 2 192 T 2 240" fill="none" stroke="#090d16" stroke-width="2.5" vector-effect="non-scaling-stroke" />
+                </svg>
+                <span class="xmas-bulb bulb-red twinkle-1"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-red" /></svg></span>
+                <span class="xmas-bulb bulb-yellow twinkle-2"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-yellow" /></svg></span>
+                <span class="xmas-bulb bulb-green twinkle-3"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-green" /></svg></span>
+                <span class="xmas-bulb bulb-blue twinkle-4"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-blue" /></svg></span>
+                <span class="xmas-bulb bulb-red twinkle-1"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-red" /></svg></span>
               </div>
 
-              <!-- Bottom Edge Bulbs -->
+              <!-- Bottom Edge Wire & Bulbs -->
               <div class="xmas-bulb-rail xmas-bulb-rail-bottom">
-                <span class="xmas-bulb bulb-yellow bulb-even"></span>
-                <span class="xmas-bulb bulb-red bulb-odd"></span>
-                <span class="xmas-bulb bulb-green bulb-even"></span>
-                <span class="xmas-bulb bulb-blue bulb-odd"></span>
-                <span class="xmas-bulb bulb-yellow bulb-even"></span>
-                <span class="xmas-bulb bulb-red bulb-odd xmas-bulb-extra"></span>
-                <span class="xmas-bulb bulb-green bulb-even xmas-bulb-extra"></span>
-                <span class="xmas-bulb bulb-blue bulb-odd xmas-bulb-extra"></span>
-                <span class="xmas-bulb bulb-yellow bulb-even xmas-bulb-extra"></span>
-                <span class="xmas-bulb bulb-red bulb-odd"></span>
-                <span class="xmas-bulb bulb-green bulb-even"></span>
-                <span class="xmas-bulb bulb-blue bulb-odd"></span>
-                <span class="xmas-bulb bulb-yellow bulb-even"></span>
-                <span class="xmas-bulb bulb-red bulb-odd"></span>
+                <svg class="xmas-rail-cord xmas-rail-cord-h" viewBox="0 0 600 10" preserveAspectRatio="none">
+                  <path d="M 0 2 Q 21 9 43 2 T 86 2 T 129 2 T 171 2 T 214 2 T 257 2 T 300 2 T 343 2 T 386 2 T 429 2 T 471 2 T 514 2 T 557 2 T 600 2" fill="none" stroke="#090d16" stroke-width="2.5" vector-effect="non-scaling-stroke" />
+                </svg>
+                <span class="xmas-bulb bulb-blue twinkle-4"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-blue" /></svg></span>
+                <span class="xmas-bulb bulb-green twinkle-3"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-green" /></svg></span>
+                <span class="xmas-bulb bulb-yellow twinkle-2"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-yellow" /></svg></span>
+                <span class="xmas-bulb bulb-red twinkle-1"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-red" /></svg></span>
+                <span class="xmas-bulb bulb-blue twinkle-4"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-blue" /></svg></span>
+                <span class="xmas-bulb bulb-green twinkle-3 xmas-bulb-extra"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-green" /></svg></span>
+                <span class="xmas-bulb bulb-yellow twinkle-2 xmas-bulb-extra"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-yellow" /></svg></span>
+                <span class="xmas-bulb bulb-red twinkle-1 xmas-bulb-extra"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-red" /></svg></span>
+                <span class="xmas-bulb bulb-blue twinkle-4 xmas-bulb-extra"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-blue" /></svg></span>
+                <span class="xmas-bulb bulb-green twinkle-3"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-green" /></svg></span>
+                <span class="xmas-bulb bulb-yellow twinkle-2"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-yellow" /></svg></span>
+                <span class="xmas-bulb bulb-red twinkle-1"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-red" /></svg></span>
+                <span class="xmas-bulb bulb-blue twinkle-4"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-blue" /></svg></span>
+                <span class="xmas-bulb bulb-green twinkle-3"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-green" /></svg></span>
               </div>
 
-              <!-- Left Edge Bulbs -->
+              <!-- Left Edge Wire & Bulbs -->
               <div class="xmas-bulb-rail xmas-bulb-rail-left">
-                <span class="xmas-bulb bulb-yellow bulb-odd"></span>
-                <span class="xmas-bulb bulb-blue bulb-even"></span>
-                <span class="xmas-bulb bulb-green bulb-odd"></span>
-                <span class="xmas-bulb bulb-red bulb-even"></span>
-                <span class="xmas-bulb bulb-yellow bulb-odd"></span>
-                <span class="xmas-bulb bulb-blue bulb-even"></span>
+                <svg class="xmas-rail-cord xmas-rail-cord-v" viewBox="0 0 10 240" preserveAspectRatio="none">
+                  <path d="M 8 0 Q 1 24 8 48 T 8 96 T 8 144 T 8 192 T 8 240" fill="none" stroke="#090d16" stroke-width="2.5" vector-effect="non-scaling-stroke" />
+                </svg>
+                <span class="xmas-bulb bulb-blue twinkle-4"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-blue" /></svg></span>
+                <span class="xmas-bulb bulb-green twinkle-3"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-green" /></svg></span>
+                <span class="xmas-bulb bulb-yellow twinkle-2"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-yellow" /></svg></span>
+                <span class="xmas-bulb bulb-red twinkle-1"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-red" /></svg></span>
+                <span class="xmas-bulb bulb-green twinkle-3"><svg class="xmas-bulb-svg" viewBox="0 0 32 44"><use href="#xmas-bulb-green" /></svg></span>
               </div>
             </div>
 
