@@ -849,6 +849,7 @@ body {
   cursor: pointer;
   border: 1px solid transparent;
   white-space: nowrap;
+  text-decoration: none;
 }
 
 .action-btn-sm {
@@ -1116,6 +1117,83 @@ body {
 .mini-tab.is-active {
   background-color: var(--bg-elevated);
   color: var(--text-primary);
+}
+
+/* Google Sheets Sync Status & Card */
+.settings-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sync-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-elevated);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.sync-status-badge::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: currentColor;
+}
+
+.sync-status-badge.is-connected {
+  background-color: rgba(59, 130, 246, 0.14);
+  border-color: rgba(59, 130, 246, 0.35);
+  color: #93c5fd;
+}
+
+.sync-status-badge.is-synced {
+  background-color: var(--success-soft);
+  border-color: rgba(34, 197, 94, 0.4);
+  color: #86efac;
+}
+
+.sync-status-badge.is-syncing {
+  background-color: rgba(59, 130, 246, 0.16);
+  border-color: rgba(59, 130, 246, 0.45);
+  color: #bfdbfe;
+}
+
+.sync-status-badge.is-pending {
+  background-color: var(--warning-soft);
+  border-color: rgba(245, 158, 11, 0.4);
+  color: #fde68a;
+}
+
+.sync-status-badge.is-failed {
+  background-color: var(--danger-soft);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #fecaca;
+}
+
+.sync-metrics-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.sync-metric-val {
+  color: var(--text-primary);
+  font-weight: 600;
 }
 
 /* Sub-modals */

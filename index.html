@@ -181,14 +181,17 @@
               Manage employees, group pools, raffle records, Excel (.xlsx) imports, and JSON backups.
             </p>
           </div>
-          <button
-            type="button"
-            class="icon-close-btn"
-            id="close-settings-btn"
-            aria-label="Close settings"
-          >
-            ✕
-          </button>
+          <div class="settings-header-actions">
+            <span id="settings-sync-pill" class="sync-status-badge">Not Configured</span>
+            <button
+              type="button"
+              class="icon-close-btn"
+              id="close-settings-btn"
+              aria-label="Close settings"
+            >
+              ✕
+            </button>
+          </div>
         </div>
 
         <div class="settings-tabs" role="tablist" aria-label="Settings sections">
@@ -511,6 +514,101 @@
             aria-label="Raffle records and backup"
             hidden
           >
+            <div class="settings-card">
+              <div class="directory-toolbar">
+                <div>
+                  <h3 class="card-heading">Google Sheets Real-Time Backup</h3>
+                  <p class="card-subtext">
+                    Automatically syncs employees, raffle results, activity logs, and snapshots via Google Apps Script.
+                  </p>
+                </div>
+                <span id="sheets-sync-badge" class="sync-status-badge">Not Configured</span>
+              </div>
+
+              <form id="sheets-config-form" class="form-stack" novalidate>
+                <div class="field-col">
+                  <label for="sheets-webapp-url" class="field-label">
+                    Google Apps Script Web App URL
+                  </label>
+                  <input
+                    type="url"
+                    id="sheets-webapp-url"
+                    class="dark-input mono"
+                    placeholder="https://script.google.com/macros/s/.../exec"
+                    autocomplete="off"
+                  />
+                </div>
+
+                <div class="field-row">
+                  <div class="field-col">
+                    <label for="sheets-shared-secret" class="field-label">
+                      Shared Verification Secret
+                    </label>
+                    <input
+                      type="password"
+                      id="sheets-shared-secret"
+                      class="dark-input mono"
+                      placeholder="Matches DBB_SYNC_SECRET in Apps Script"
+                      autocomplete="new-password"
+                    />
+                  </div>
+                  <div class="field-col">
+                    <label for="sheets-spreadsheet-url" class="field-label">
+                      Google Spreadsheet URL (optional)
+                    </label>
+                    <input
+                      type="url"
+                      id="sheets-spreadsheet-url"
+                      class="dark-input mono"
+                      placeholder="https://docs.google.com/spreadsheets/d/..."
+                      autocomplete="off"
+                    />
+                  </div>
+                </div>
+
+                <div class="sync-metrics-row">
+                  <div>
+                    Last Successful Sync:
+                    <span id="sheets-last-sync" class="sync-metric-val mono">Never</span>
+                  </div>
+                  <div>
+                    Pending Sync:
+                    <span id="sheets-pending-count" class="sync-metric-val mono">0</span>
+                  </div>
+                </div>
+
+                <div id="sheets-sync-alert" class="settings-alert" role="status" aria-live="polite" hidden></div>
+
+                <div class="card-actions">
+                  <button type="submit" class="action-btn action-btn-primary" id="sheets-save-config-btn">
+                    Save Config
+                  </button>
+                  <button type="button" class="action-btn action-btn-ghost" id="sheets-test-btn">
+                    Test Connection
+                  </button>
+                  <button type="button" class="action-btn action-btn-ghost" id="sheets-sync-now-btn">
+                    Sync Now
+                  </button>
+                  <button type="button" class="action-btn action-btn-ghost" id="sheets-backup-now-btn">
+                    Backup Now
+                  </button>
+                  <a
+                    id="sheets-view-link"
+                    class="action-btn action-btn-ghost"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    hidden
+                  >
+                    View Backup Spreadsheet
+                  </a>
+                </div>
+
+                <p class="card-subtext">
+                  Security note: Publicly accessible Web App URLs can receive POST requests from any origin; access is enforced by verifying your shared secret in Apps Script Properties, not by URL secrecy.
+                </p>
+              </form>
+            </div>
+
             <div class="settings-card">
               <div class="directory-toolbar">
                 <div>

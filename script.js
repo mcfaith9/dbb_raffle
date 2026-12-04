@@ -5,9 +5,11 @@ import * as XLSX from 'xlsx';
 
   var STORAGE_KEY = 'dbb_raffle_v2';
   var LEGACY_STORAGE_KEY = 'dbb_raffle_v1';
+  var SHEETS_SYNC_STORAGE_KEY = 'dbb_raffle_sheets_sync_v1';
   var VALID_GROUPS = ['A', 'B', 'C'];
   var MAX_DROPDOWN_OPTIONS = 250;
   var MAX_TABLE_RENDER_ROWS = 500;
+  var SHEETS_IMPORT_BATCH_SIZE = 200;
 
   var SAMPLE_EMPLOYEES = [
     { name: 'Juan Dela Cruz', group: 'A' },
@@ -37,11 +39,14 @@ import * as XLSX from 'xlsx';
     gmInspectGroup: 'A',
     pendingConfirmAction: null,
     pendingExcelImport: null,
-    isReadingExcel: false
+    isReadingExcel: false,
+    isSyncProcessing: false
   };
 
   var dom = {};
   var confettiAnimFrame = null;
+  var sheetsRetryTimer = null;
+  var activeSyncPromise = null;
 
   function createDefaultStore() {
     return {
@@ -252,6 +257,374 @@ import * as XLSX from 'xlsx';
 
   function writeStore(store) {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+  }
+
+  // Google Sheets Real-Time Sync & Retry Queue
+  function createDefaultSyncState() {
+    return {
+      webAppUrl: '',
+      sharedSecret: '',
+      spreadsheetUrl: '',
+      lastSyncAt: null,
+      lastSyncStatus: 'idle',
+      lastError: '',
+      queue: []
+    };
+  }
+
+  function isValidHttpsUrl(url) {
+    if (typeof url !== 'string' || !url.trim()) return false;
+    try {
+      var parsed = new URL(url.trim());
+      return parsed.protocol === 'https:';
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function readSyncState() {
+    try {
+      var raw = window.localStorage.getItem(SHEETS_SYNC_STORAGE_KEY);
+      if (!raw) return createDefaultSyncState();
+      var parsed = JSON.parse(raw);
+      var state = createDefaultSyncState();
+      if (parsed && typeof parsed === 'object') {
+        if (typeof parsed.webAppUrl === 'string' && isValidHttpsUrl(parsed.webAppUrl)) {
+          state.webAppUrl = parsed.webAppUrl.trim();
+        }
+        if (typeof parsed.sharedSecret === 'string') {
+          state.sharedSecret = parsed.sharedSecret;
+        }
+        if (typeof parsed.spreadsheetUrl === 'string' && isValidHttpsUrl(parsed.spreadsheetUrl)) {
+          state.spreadsheetUrl = parsed.spreadsheetUrl.trim();
+        }
+        if (typeof parsed.lastSyncAt === 'string') {
+          state.lastSyncAt = parsed.lastSyncAt;
+        }
+        if (typeof parsed.lastSyncStatus === 'string') {
+          state.lastSyncStatus = parsed.lastSyncStatus;
+        }
+        if (typeof parsed.lastError === 'string') {
+          state.lastError = parsed.lastError;
+        }
+        if (Array.isArray(parsed.queue)) {
+          state.queue = parsed.queue.filter(function (item) {
+            return item && typeof item.eventId === 'string' && typeof item.eventType === 'string';
+          });
+        }
+      }
+      return state;
+    } catch (err) {
+      return createDefaultSyncState();
+    }
+  }
+
+  function writeSyncState(state) {
+    try {
+      window.localStorage.setItem(SHEETS_SYNC_STORAGE_KEY, JSON.stringify(state));
+    } catch (err) {
+      // Never break local raffle operation if sync metadata storage hits quota
+    }
+  }
+
+  function isSheetsConfigured(syncState) {
+    return isValidHttpsUrl(syncState.webAppUrl) && Boolean(String(syncState.sharedSecret || '').trim());
+  }
+
+  function serializeEmployeeForSync(emp) {
+    return {
+      id: emp.id,
+      name: emp.name,
+      group: emp.group,
+      raffleNumber: emp.raffleNumber || null,
+      numberValue: emp.numberValue || null,
+      assignedAt: emp.assignedAt || null,
+      createdAt: emp.createdAt || null
+    };
+  }
+
+  function buildSnapshotPayload(store, reasonLabel) {
+    var groups = { A: [], B: [], C: [] };
+    var employees = store.employees.map(function (emp) {
+      var serialized = serializeEmployeeForSync(emp);
+      if (groups[emp.group]) {
+        groups[emp.group].push({
+          id: emp.id,
+          name: emp.name,
+          raffleNumber: emp.raffleNumber || null
+        });
+      }
+      return serialized;
+    });
+
+    return {
+      snapshotId: generateUid('snap'),
+      timestamp: new Date().toISOString(),
+      appVersion: store.version || 2,
+      reason: reasonLabel || 'Automatic Snapshot',
+      employees: employees,
+      groupAssignments: groups,
+      raffleResults: store.history.slice(),
+      settings: {
+        poolSize: store.settings.poolSize,
+        animationDurationMs: store.settings.animationDurationMs,
+        confettiEnabled: store.settings.confettiEnabled
+      }
+    };
+  }
+
+  function getSyncBadgeMeta(syncState) {
+    if (!isValidHttpsUrl(syncState.webAppUrl)) {
+      return { label: 'Not Configured', cls: '' };
+    }
+    if (uiState.isSyncProcessing || syncState.lastSyncStatus === 'syncing') {
+      return { label: 'Syncing', cls: 'is-syncing' };
+    }
+    if (
+      syncState.queue.length > 0 &&
+      (syncState.lastSyncStatus === 'pending' ||
+        (typeof navigator !== 'undefined' && navigator.onLine === false))
+    ) {
+      return { label: 'Pending Synchronization', cls: 'is-pending' };
+    }
+    if (syncState.lastSyncStatus === 'failed') {
+      return { label: 'Sync Failed', cls: 'is-failed' };
+    }
+    if (syncState.queue.length > 0) {
+      return { label: 'Pending Synchronization', cls: 'is-pending' };
+    }
+    if (syncState.lastSyncStatus === 'synced') {
+      return { label: 'Synced', cls: 'is-synced' };
+    }
+    if (syncState.lastSyncStatus === 'connected') {
+      return { label: 'Connected', cls: 'is-connected' };
+    }
+    return { label: 'Pending Synchronization', cls: 'is-pending' };
+  }
+
+  function applySyncBadge(el, meta) {
+    if (!el) return;
+    el.textContent = meta.label;
+    el.className = 'sync-status-badge' + (meta.cls ? ' ' + meta.cls : '');
+  }
+
+  function renderSheetsSyncStatus() {
+    if (!dom.sheetsSyncBadge) return;
+    var syncState = readSyncState();
+    var meta = getSyncBadgeMeta(syncState);
+
+    applySyncBadge(dom.sheetsSyncBadge, meta);
+    applySyncBadge(dom.settingsSyncPill, meta);
+
+    dom.sheetsLastSync.textContent = syncState.lastSyncAt
+      ? formatTimestamp(syncState.lastSyncAt)
+      : 'Never';
+    dom.sheetsPendingCount.textContent = String(syncState.queue.length);
+
+    if (isValidHttpsUrl(syncState.spreadsheetUrl)) {
+      dom.sheetsViewLink.href = syncState.spreadsheetUrl;
+      dom.sheetsViewLink.hidden = false;
+    } else {
+      dom.sheetsViewLink.removeAttribute('href');
+      dom.sheetsViewLink.hidden = true;
+    }
+  }
+
+  function populateSheetsConfigInputs() {
+    if (!dom.sheetsWebAppUrl) return;
+    var syncState = readSyncState();
+    dom.sheetsWebAppUrl.value = syncState.webAppUrl || '';
+    dom.sheetsSharedSecret.value = syncState.sharedSecret || '';
+    dom.sheetsSpreadsheetUrl.value = syncState.spreadsheetUrl || '';
+    renderSheetsSyncStatus();
+  }
+
+  function scheduleSyncRetry(retryCount) {
+    if (sheetsRetryTimer) {
+      window.clearTimeout(sheetsRetryTimer);
+      sheetsRetryTimer = null;
+    }
+    var delayMs = Math.min(120000, 5000 * Math.pow(2, Math.min(5, Math.max(0, retryCount - 1))));
+    sheetsRetryTimer = window.setTimeout(function () {
+      sheetsRetryTimer = null;
+      processSyncQueue();
+    }, delayMs);
+  }
+
+  async function postToAppsScript(webAppUrl, sharedSecret, payload) {
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var timerId = controller
+      ? window.setTimeout(function () {
+          controller.abort();
+        }, 20000)
+      : null;
+
+    try {
+      var bodyPayload = Object.assign({}, payload, { secret: sharedSecret });
+      var response = await window.fetch(webAppUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/plain;charset=utf-8'
+        },
+        body: JSON.stringify(bodyPayload),
+        signal: controller ? controller.signal : undefined
+      });
+
+      if (!response.ok) {
+        throw new Error('HTTP ' + String(response.status) + ' from Apps Script endpoint.');
+      }
+
+      var text = await response.text();
+      var parsed;
+      try {
+        parsed = JSON.parse(text);
+      } catch (e) {
+        throw new Error('Apps Script returned a non-JSON response. Check Web App deployment permissions.');
+      }
+
+      if (!parsed || parsed.ok !== true) {
+        throw new Error(
+          parsed && parsed.error ? String(parsed.error) : 'Apps Script rejected sync request.'
+        );
+      }
+
+      return parsed;
+    } finally {
+      if (timerId) {
+        window.clearTimeout(timerId);
+      }
+    }
+  }
+
+  function enqueueSyncEvent(eventType, data) {
+    var syncState = readSyncState();
+    if (!isValidHttpsUrl(syncState.webAppUrl)) {
+      return;
+    }
+
+    syncState.queue.push({
+      eventId: generateUid('evt'),
+      eventType: eventType,
+      timestamp: new Date().toISOString(),
+      data: data || {},
+      retryCount: 0
+    });
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      syncState.lastSyncStatus = 'pending';
+      syncState.lastError = 'Offline — queued locally for automatic retry.';
+    } else if (!String(syncState.sharedSecret || '').trim()) {
+      syncState.lastSyncStatus = 'pending';
+      syncState.lastError = 'Shared verification secret is not configured.';
+    }
+
+    writeSyncState(syncState);
+    renderSheetsSyncStatus();
+    processSyncQueue();
+  }
+
+  async function processSyncQueue() {
+    if (activeSyncPromise) return activeSyncPromise;
+
+    var initialSyncState = readSyncState();
+    if (!isSheetsConfigured(initialSyncState) || initialSyncState.queue.length === 0) {
+      renderSheetsSyncStatus();
+      return;
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      initialSyncState.lastSyncStatus = 'pending';
+      initialSyncState.lastError = 'Offline — waiting for internet connection.';
+      writeSyncState(initialSyncState);
+      renderSheetsSyncStatus();
+      return;
+    }
+
+    activeSyncPromise = (async function () {
+      try {
+        var syncState = readSyncState();
+        if (!isSheetsConfigured(syncState) || syncState.queue.length === 0) {
+          return;
+        }
+
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          syncState.lastSyncStatus = 'pending';
+          syncState.lastError = 'Offline — waiting for internet connection.';
+          writeSyncState(syncState);
+          return;
+        }
+
+        if (sheetsRetryTimer) {
+          window.clearTimeout(sheetsRetryTimer);
+          sheetsRetryTimer = null;
+        }
+
+        uiState.isSyncProcessing = true;
+        syncState.lastSyncStatus = 'syncing';
+        writeSyncState(syncState);
+        renderSheetsSyncStatus();
+
+        while (true) {
+          var freshState = readSyncState();
+          if (!isSheetsConfigured(freshState) || freshState.queue.length === 0) {
+            if (freshState.queue.length === 0 && freshState.lastSyncStatus === 'syncing') {
+              freshState.lastSyncStatus = 'synced';
+              writeSyncState(freshState);
+            }
+            break;
+          }
+
+          var currentEvent = freshState.queue[0];
+          try {
+            var result = await postToAppsScript(freshState.webAppUrl, freshState.sharedSecret, {
+              eventId: currentEvent.eventId,
+              eventType: currentEvent.eventType,
+              timestamp: currentEvent.timestamp,
+              data: currentEvent.data
+            });
+
+            var afterSuccess = readSyncState();
+            if (afterSuccess.queue.length > 0 && afterSuccess.queue[0].eventId === currentEvent.eventId) {
+              afterSuccess.queue.shift();
+            }
+            if (result.spreadsheetUrl && isValidHttpsUrl(result.spreadsheetUrl) && !afterSuccess.spreadsheetUrl) {
+              afterSuccess.spreadsheetUrl = result.spreadsheetUrl;
+              if (dom.sheetsSpreadsheetUrl && !dom.sheetsSpreadsheetUrl.value) {
+                dom.sheetsSpreadsheetUrl.value = result.spreadsheetUrl;
+              }
+            }
+            afterSuccess.lastSyncAt = new Date().toISOString();
+            afterSuccess.lastError = '';
+            afterSuccess.lastSyncStatus = afterSuccess.queue.length === 0 ? 'synced' : 'syncing';
+            writeSyncState(afterSuccess);
+            renderSheetsSyncStatus();
+          } catch (err) {
+            var afterFail = readSyncState();
+            var isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+            if (afterFail.queue.length > 0 && afterFail.queue[0].eventId === currentEvent.eventId) {
+              afterFail.queue[0].retryCount = (afterFail.queue[0].retryCount || 0) + 1;
+            }
+            afterFail.lastSyncStatus = isOffline ? 'pending' : 'failed';
+            afterFail.lastError =
+              err && err.name === 'AbortError'
+                ? 'Request timed out waiting for Google Apps Script.'
+                : err && err.message
+                  ? String(err.message)
+                  : 'Sync request failed.';
+            writeSyncState(afterFail);
+            renderSheetsSyncStatus();
+            scheduleSyncRetry(afterFail.queue[0] ? afterFail.queue[0].retryCount : 1);
+            break;
+          }
+        }
+      } finally {
+        uiState.isSyncProcessing = false;
+        activeSyncPromise = null;
+        renderSheetsSyncStatus();
+      }
+    })();
+
+    return activeSyncPromise;
   }
 
   function getGroupStats(store, group) {
@@ -719,16 +1092,38 @@ import * as XLSX from 'xlsx';
       store.usedNumbers[empGroup].push(chosenNumber);
     }
 
-    store.history.unshift({
+    var historyEntry = {
       id: generateUid('hist'),
       employeeInternalId: employee.id,
       employeeName: employee.name,
       group: empGroup,
       raffleNumber: formattedCode,
       assignedAt: nowIso
-    });
+    };
+    store.history.unshift(historyEntry);
 
     writeStore(store);
+
+    enqueueSyncEvent('RAFFLE_DRAW_COMPLETED', {
+      employee: serializeEmployeeForSync(employee),
+      raffleResult: {
+        drawId: historyEntry.id,
+        employeeId: employee.id,
+        employeeName: employee.name,
+        group: empGroup,
+        raffleNumber: formattedCode,
+        assignedAt: nowIso
+      },
+      activity: {
+        actionType: 'Raffle Draw Completed',
+        employeeId: employee.id,
+        employeeName: employee.name,
+        previousValue: 'Unassigned',
+        newValue: formattedCode,
+        description:
+          'Assigned raffle number ' + formattedCode + ' to ' + employee.name + ' (Group ' + empGroup + ')'
+      }
+    });
 
     // 7 & 8. Animate the randomizer for 3-5 seconds and reveal the assigned number
     runSpinAnimation(employee, store.settings.animationDurationMs || 3800, store.settings.poolSize[empGroup] || 100);
@@ -822,6 +1217,7 @@ import * as XLSX from 'xlsx';
     if (uiState.isDrawing) return;
     hideAlert(dom.settingsToast);
     dom.settingsModal.hidden = false;
+    populateSheetsConfigInputs();
     renderSettingsAll();
     dom.closeSettingsBtn.focus();
   }
@@ -851,6 +1247,7 @@ import * as XLSX from 'xlsx';
     renderEmployeeDirectory(store);
     renderGroupManagement(store);
     renderRaffleRecords(store);
+    renderSheetsSyncStatus();
   }
 
   function renderEmployeeDirectory(store) {
@@ -1125,7 +1522,7 @@ import * as XLSX from 'xlsx';
       return;
     }
 
-    store.employees.push({
+    var newEmployee = {
       id: generateUid('emp'),
       name: name,
       group: group,
@@ -1133,9 +1530,24 @@ import * as XLSX from 'xlsx';
       numberValue: null,
       assignedAt: null,
       createdAt: new Date().toISOString()
-    });
+    };
+
+    store.employees.push(newEmployee);
 
     writeStore(store);
+
+    enqueueSyncEvent('EMPLOYEE_ADDED', {
+      employee: serializeEmployeeForSync(newEmployee),
+      activity: {
+        actionType: 'Employee Added',
+        employeeId: newEmployee.id,
+        employeeName: newEmployee.name,
+        previousValue: '',
+        newValue: 'Group ' + newEmployee.group,
+        description: 'Added ' + newEmployee.name + ' to Group ' + newEmployee.group
+      }
+    });
+
     dom.addEmpName.value = '';
     renderSettingsAll();
     renderStage();
@@ -1396,6 +1808,7 @@ import * as XLSX from 'xlsx';
     }
 
     var store = readStore();
+    var prevTotal = store.employees.length;
     var existingMap = Object.create(null);
     store.employees.forEach(function (emp) {
       existingMap[emp.group + '|' + normalizeNameKey(emp.name)] = true;
@@ -1405,6 +1818,7 @@ import * as XLSX from 'xlsx';
     var duplicates = 0;
     var invalid = 0;
     var nowIso = new Date().toISOString();
+    var newlyImported = [];
 
     for (var i = startIdx; i < rows.length; i += 1) {
       var row = rows[i];
@@ -1423,7 +1837,7 @@ import * as XLSX from 'xlsx';
       }
 
       existingMap[key] = true;
-      store.employees.push({
+      var importedEmp = {
         id: generateUid('emp'),
         name: name,
         group: group,
@@ -1431,7 +1845,9 @@ import * as XLSX from 'xlsx';
         numberValue: null,
         assignedAt: null,
         createdAt: nowIso
-      });
+      };
+      store.employees.push(importedEmp);
+      newlyImported.push(serializeEmployeeForSync(importedEmp));
       imported += 1;
     }
 
@@ -1446,6 +1862,27 @@ import * as XLSX from 'xlsx';
         );
         return;
       }
+
+      for (var b = 0; b < newlyImported.length; b += SHEETS_IMPORT_BATCH_SIZE) {
+        var batch = newlyImported.slice(b, b + SHEETS_IMPORT_BATCH_SIZE);
+        var isLastBatch = b + SHEETS_IMPORT_BATCH_SIZE >= newlyImported.length;
+        enqueueSyncEvent('EMPLOYEES_IMPORTED', {
+          employees: batch,
+          activity: isLastBatch
+            ? {
+                actionType: 'Employees Imported',
+                employeeId: '',
+                employeeName: '',
+                previousValue: String(prevTotal) + ' employees',
+                newValue: String(store.employees.length) + ' employees',
+                description:
+                  'Imported ' + String(newlyImported.length) + ' employee(s) via Excel (.xlsx)'
+              }
+            : null,
+          snapshot: isLastBatch ? buildSnapshotPayload(store, 'Excel Import') : null
+        });
+      }
+
       renderSettingsAll();
       renderStage();
     }
@@ -1467,17 +1904,19 @@ import * as XLSX from 'xlsx';
 
   function handleLoadSamples() {
     var store = readStore();
+    var prevTotal = store.employees.length;
     var existingMap = Object.create(null);
     store.employees.forEach(function (emp) {
       existingMap[emp.group + '|' + normalizeNameKey(emp.name)] = true;
     });
 
     var added = 0;
+    var addedList = [];
     SAMPLE_EMPLOYEES.forEach(function (item) {
       var key = item.group + '|' + normalizeNameKey(item.name);
       if (!existingMap[key]) {
         existingMap[key] = true;
-        store.employees.push({
+        var sampleEmp = {
           id: generateUid('emp'),
           name: item.name,
           group: item.group,
@@ -1485,13 +1924,27 @@ import * as XLSX from 'xlsx';
           numberValue: null,
           assignedAt: null,
           createdAt: new Date().toISOString()
-        });
+        };
+        store.employees.push(sampleEmp);
+        addedList.push(serializeEmployeeForSync(sampleEmp));
         added += 1;
       }
     });
 
     if (added > 0) {
       writeStore(store);
+      enqueueSyncEvent('EMPLOYEES_IMPORTED', {
+        employees: addedList,
+        activity: {
+          actionType: 'Employees Imported',
+          employeeId: '',
+          employeeName: '',
+          previousValue: String(prevTotal) + ' employees',
+          newValue: String(store.employees.length) + ' employees',
+          description: 'Loaded ' + String(added) + ' sample employee(s)'
+        },
+        snapshot: buildSnapshotPayload(store, 'Sample Employees Loaded')
+      });
       renderSettingsAll();
       renderStage();
       showAlert(
@@ -1645,6 +2098,18 @@ import * as XLSX from 'xlsx';
           requirePhrase: false,
           onConfirm: function () {
             writeStore(restored);
+            enqueueSyncEvent('BACKUP_RESTORED', {
+              employees: restored.employees.map(serializeEmployeeForSync),
+              activity: {
+                actionType: 'Backup Restored',
+                employeeId: '',
+                employeeName: '',
+                previousValue: '',
+                newValue: String(restored.employees.length) + ' employees',
+                description: 'Restored JSON backup from "' + file.name + '"'
+              },
+              snapshot: buildSnapshotPayload(restored, 'JSON Backup Restored')
+            });
             uiState.activeGroup = restored.settings.selectedGroup || 'A';
             uiState.selectedEmployeeId = null;
             dom.employeeSearchInput.value = '';
@@ -1664,6 +2129,17 @@ import * as XLSX from 'xlsx';
   function handleSaveMachineSettings(event) {
     event.preventDefault();
     var store = readStore();
+    var prevSummary =
+      'Pools A:' +
+      store.settings.poolSize.A +
+      '/B:' +
+      store.settings.poolSize.B +
+      '/C:' +
+      store.settings.poolSize.C +
+      ', Duration:' +
+      (store.settings.animationDurationMs / 1000).toFixed(1) +
+      's, Confetti:' +
+      String(store.settings.confettiEnabled);
 
     var pA = Math.min(9999, Math.max(1, parseInt(dom.poolSizeA.value, 10) || 100));
     var pB = Math.min(9999, Math.max(1, parseInt(dom.poolSizeB.value, 10) || 100));
@@ -1674,9 +2150,266 @@ import * as XLSX from 'xlsx';
     store.settings.animationDurationMs = Math.round(durSec * 1000);
     store.settings.confettiEnabled = Boolean(dom.confettiToggle.checked);
 
+    var nextSummary =
+      'Pools A:' +
+      pA +
+      '/B:' +
+      pB +
+      '/C:' +
+      pC +
+      ', Duration:' +
+      (store.settings.animationDurationMs / 1000).toFixed(1) +
+      's, Confetti:' +
+      String(store.settings.confettiEnabled);
+
     writeStore(store);
+
+    enqueueSyncEvent('SETTINGS_CHANGED', {
+      activity: {
+        actionType: 'Settings Changed',
+        employeeId: '',
+        employeeName: '',
+        previousValue: prevSummary,
+        newValue: nextSummary,
+        description: 'Updated number pool sizes and raffle machine settings'
+      },
+      snapshot: buildSnapshotPayload(store, 'Settings Changed')
+    });
+
     renderGroupManagement(store);
     showAlert(dom.settingsToast, 'Pool and machine settings saved.', 'success');
+  }
+
+  // Google Sheets UI Configuration & Manual Actions
+  function readSheetsFormInputs() {
+    return {
+      webAppUrl: dom.sheetsWebAppUrl.value.trim(),
+      sharedSecret: dom.sheetsSharedSecret.value.trim(),
+      spreadsheetUrl: dom.sheetsSpreadsheetUrl.value.trim()
+    };
+  }
+
+  function saveSheetsConfigFromForm() {
+    hideAlert(dom.sheetsSyncAlert);
+    var inputs = readSheetsFormInputs();
+
+    if (inputs.webAppUrl && !isValidHttpsUrl(inputs.webAppUrl)) {
+      showAlert(
+        dom.sheetsSyncAlert,
+        'Web App URL must start with https:// (e.g. https://script.google.com/macros/s/.../exec).',
+        'error'
+      );
+      dom.sheetsWebAppUrl.focus();
+      return null;
+    }
+
+    if (inputs.spreadsheetUrl && !isValidHttpsUrl(inputs.spreadsheetUrl)) {
+      showAlert(
+        dom.sheetsSyncAlert,
+        'Spreadsheet URL must start with https://.',
+        'error'
+      );
+      dom.sheetsSpreadsheetUrl.focus();
+      return null;
+    }
+
+    if (inputs.webAppUrl && !inputs.sharedSecret) {
+      showAlert(
+        dom.sheetsSyncAlert,
+        'Enter the Shared Verification Secret configured in Apps Script (DBB_SYNC_SECRET).',
+        'error'
+      );
+      dom.sheetsSharedSecret.focus();
+      return null;
+    }
+
+    var syncState = readSyncState();
+    syncState.webAppUrl = inputs.webAppUrl;
+    syncState.sharedSecret = inputs.sharedSecret;
+    syncState.spreadsheetUrl = inputs.spreadsheetUrl;
+    if (!inputs.webAppUrl) {
+      syncState.lastSyncStatus = 'idle';
+      syncState.lastError = '';
+    } else if (syncState.lastSyncStatus === 'idle') {
+      syncState.lastSyncStatus = 'pending';
+    }
+    writeSyncState(syncState);
+    renderSheetsSyncStatus();
+    return syncState;
+  }
+
+  function handleSaveSheetsConfig(event) {
+    event.preventDefault();
+    var saved = saveSheetsConfigFromForm();
+    if (!saved) return;
+
+    if (!saved.webAppUrl) {
+      showAlert(dom.sheetsSyncAlert, 'Google Sheets synchronization cleared.', 'warning');
+      return;
+    }
+
+    showAlert(
+      dom.sheetsSyncAlert,
+      'Google Sheets configuration saved. Click Test Connection to verify and initialize sheets.',
+      'success'
+    );
+  }
+
+  async function handleTestSheetsConnection() {
+    var saved = saveSheetsConfigFromForm();
+    if (!saved) return;
+
+    if (!isSheetsConfigured(saved)) {
+      showAlert(
+        dom.sheetsSyncAlert,
+        'Enter both the Google Apps Script Web App URL and Shared Verification Secret first.',
+        'error'
+      );
+      return;
+    }
+
+    dom.sheetsTestBtn.disabled = true;
+    showAlert(dom.sheetsSyncAlert, 'Testing connection and initializing sheets...', 'warning');
+
+    try {
+      var res = await postToAppsScript(saved.webAppUrl, saved.sharedSecret, {
+        eventId: generateUid('ping'),
+        eventType: 'PING',
+        timestamp: new Date().toISOString()
+      });
+
+      var fresh = readSyncState();
+      if (res.spreadsheetUrl && isValidHttpsUrl(res.spreadsheetUrl) && !fresh.spreadsheetUrl) {
+        fresh.spreadsheetUrl = res.spreadsheetUrl;
+        dom.sheetsSpreadsheetUrl.value = res.spreadsheetUrl;
+      }
+      fresh.lastError = '';
+      if (fresh.queue.length === 0 && fresh.lastSyncStatus !== 'synced') {
+        fresh.lastSyncStatus = 'connected';
+      }
+      writeSyncState(fresh);
+      renderSheetsSyncStatus();
+
+      showAlert(
+        dom.sheetsSyncAlert,
+        res.message || 'Connected to Google Apps Script and verified worksheets.',
+        'success'
+      );
+
+      if (fresh.queue.length > 0) {
+        processSyncQueue();
+      }
+    } catch (err) {
+      var failedState = readSyncState();
+      failedState.lastSyncStatus = 'failed';
+      failedState.lastError = err && err.message ? String(err.message) : 'Connection failed.';
+      writeSyncState(failedState);
+      renderSheetsSyncStatus();
+      showAlert(dom.sheetsSyncAlert, failedState.lastError, 'error');
+    } finally {
+      dom.sheetsTestBtn.disabled = false;
+    }
+  }
+
+  async function handleManualSyncNow() {
+    var saved = saveSheetsConfigFromForm();
+    if (!saved) return;
+
+    if (!isSheetsConfigured(saved)) {
+      showAlert(
+        dom.sheetsSyncAlert,
+        'Configure the Web App URL and Shared Verification Secret first.',
+        'error'
+      );
+      return;
+    }
+
+    if (saved.queue.length === 0) {
+      handleManualBackupNow();
+      return;
+    }
+
+    dom.sheetsSyncNowBtn.disabled = true;
+    showAlert(
+      dom.sheetsSyncAlert,
+      'Synchronizing ' + String(saved.queue.length) + ' pending event(s)...',
+      'warning'
+    );
+
+    await processSyncQueue();
+    dom.sheetsSyncNowBtn.disabled = false;
+
+    var after = readSyncState();
+    if (after.queue.length === 0) {
+      showAlert(dom.sheetsSyncAlert, 'All pending events synchronized to Google Sheets.', 'success');
+    } else {
+      showAlert(
+        dom.sheetsSyncAlert,
+        after.lastError || 'Sync incomplete. Pending events remain queued safely.',
+        'error'
+      );
+    }
+  }
+
+  async function handleManualBackupNow() {
+    var saved = saveSheetsConfigFromForm();
+    if (!saved) return;
+
+    if (!isSheetsConfigured(saved)) {
+      showAlert(
+        dom.sheetsSyncAlert,
+        'Configure the Web App URL and Shared Verification Secret first.',
+        'error'
+      );
+      return;
+    }
+
+    var store = readStore();
+    var raffleResults = store.history.map(function (item) {
+      return {
+        drawId: item.id,
+        employeeId: item.employeeInternalId,
+        employeeName: item.employeeName,
+        group: item.group,
+        raffleNumber: item.raffleNumber,
+        assignedAt: item.assignedAt
+      };
+    });
+
+    dom.sheetsBackupNowBtn.disabled = true;
+    showAlert(dom.sheetsSyncAlert, 'Creating full Google Sheets backup snapshot...', 'warning');
+
+    enqueueSyncEvent('BACKUP_SNAPSHOT', {
+      employees: store.employees.map(serializeEmployeeForSync),
+      raffleResults: raffleResults,
+      snapshot: buildSnapshotPayload(store, 'Manual Backup Now'),
+      activity: {
+        actionType: 'Backup Snapshot Created',
+        employeeId: '',
+        employeeName: '',
+        previousValue: '',
+        newValue:
+          String(store.employees.length) +
+          ' employees, ' +
+          String(raffleResults.length) +
+          ' raffle results',
+        description: 'Manual full backup snapshot triggered from Settings'
+      }
+    });
+
+    await processSyncQueue();
+    dom.sheetsBackupNowBtn.disabled = false;
+
+    var after = readSyncState();
+    if (after.queue.length === 0) {
+      showAlert(dom.sheetsSyncAlert, 'Google Sheets backup snapshot completed.', 'success');
+    } else {
+      showAlert(
+        dom.sheetsSyncAlert,
+        after.lastError || 'Backup queued locally and will retry automatically.',
+        'error'
+      );
+    }
   }
 
   // Edit & Confirm Sub-modals
@@ -1753,6 +2486,9 @@ import * as XLSX from 'xlsx';
       return;
     }
 
+    var prevName = emp.name;
+    var prevGroup = emp.group;
+
     emp.name = nextName;
     emp.group = finalGroup;
 
@@ -1764,6 +2500,47 @@ import * as XLSX from 'xlsx';
     });
 
     writeStore(store);
+
+    var activities = [];
+    if (prevGroup !== finalGroup) {
+      activities.push({
+        actionType: 'Group Assignment Changed',
+        employeeId: emp.id,
+        employeeName: emp.name,
+        previousValue: 'Group ' + prevGroup,
+        newValue: 'Group ' + finalGroup,
+        description:
+          'Changed ' + emp.name + ' group assignment from Group ' + prevGroup + ' to Group ' + finalGroup
+      });
+    }
+    if (prevName !== nextName) {
+      activities.push({
+        actionType: 'Employee Updated',
+        employeeId: emp.id,
+        employeeName: emp.name,
+        previousValue: prevName,
+        newValue: nextName,
+        description: 'Renamed employee from "' + prevName + '" to "' + nextName + '"'
+      });
+    }
+    if (activities.length === 0) {
+      activities.push({
+        actionType: 'Employee Updated',
+        employeeId: emp.id,
+        employeeName: emp.name,
+        previousValue: prevName + ' (Group ' + prevGroup + ')',
+        newValue: nextName + ' (Group ' + finalGroup + ')',
+        description: 'Saved employee record for ' + emp.name
+      });
+    }
+
+    enqueueSyncEvent(
+      prevGroup !== finalGroup ? 'GROUP_ASSIGNMENT_CHANGED' : 'EMPLOYEE_UPDATED',
+      {
+        employee: serializeEmployeeForSync(emp),
+        activities: activities
+      }
+    );
 
     if (uiState.selectedEmployeeId === id) {
       uiState.activeGroup = emp.group;
@@ -1824,6 +2601,19 @@ import * as XLSX from 'xlsx';
         });
         writeStore(fresh);
 
+        enqueueSyncEvent('EMPLOYEE_DELETED', {
+          employeeId: emp.id,
+          activity: {
+            actionType: 'Employee Deleted',
+            employeeId: emp.id,
+            employeeName: emp.name,
+            previousValue:
+              'Group ' + emp.group + (emp.raffleNumber ? ' (' + emp.raffleNumber + ')' : ''),
+            newValue: 'Deleted',
+            description: 'Deleted employee ' + emp.name + ' from Group ' + emp.group
+          }
+        });
+
         if (uiState.selectedEmployeeId === empId) {
           uiState.selectedEmployeeId = null;
           dom.employeeSearchInput.value = '';
@@ -1850,7 +2640,20 @@ import * as XLSX from 'xlsx';
           dom.confirmPhraseInput.focus();
           return;
         }
-        writeStore(createDefaultStore());
+        var freshDefault = createDefaultStore();
+        writeStore(freshDefault);
+        enqueueSyncEvent('DATA_RESET', {
+          employees: [],
+          activity: {
+            actionType: 'Data Reset',
+            employeeId: '',
+            employeeName: '',
+            previousValue: 'Existing Local Data',
+            newValue: 'Empty Store',
+            description: 'Reset all local raffle employees, pools, and history'
+          },
+          snapshot: buildSnapshotPayload(freshDefault, 'Data Reset')
+        });
         uiState.activeGroup = 'A';
         uiState.selectedEmployeeId = null;
         dom.employeeSearchInput.value = '';
@@ -1993,7 +2796,7 @@ import * as XLSX from 'xlsx';
       });
     });
 
-    // Records & Backup
+    // Records & Backup + Google Sheets Sync
     dom.recordsGroupFilter.addEventListener('change', function () {
       renderRaffleRecords(readStore());
     });
@@ -2001,6 +2804,11 @@ import * as XLSX from 'xlsx';
     dom.backupJsonBtn.addEventListener('click', handleBackupJson);
     dom.restoreJsonInput.addEventListener('change', handleRestoreJson);
     dom.resetAllBtn.addEventListener('click', requestResetAll);
+
+    dom.sheetsConfigForm.addEventListener('submit', handleSaveSheetsConfig);
+    dom.sheetsTestBtn.addEventListener('click', handleTestSheetsConnection);
+    dom.sheetsSyncNowBtn.addEventListener('click', handleManualSyncNow);
+    dom.sheetsBackupNowBtn.addEventListener('click', handleManualBackupNow);
 
     // Edit Modal
     dom.editEmployeeForm.addEventListener('submit', handleEditSubmit);
@@ -2031,12 +2839,19 @@ import * as XLSX from 'xlsx';
       }
     });
 
-    // Multi-tab LocalStorage sync
+    // Multi-tab LocalStorage sync & online connectivity retry
     window.addEventListener('storage', function (event) {
       if (event.key === STORAGE_KEY) {
         renderStage();
         if (!dom.settingsModal.hidden) renderSettingsAll();
       }
+      if (event.key === SHEETS_SYNC_STORAGE_KEY) {
+        renderSheetsSyncStatus();
+      }
+    });
+
+    window.addEventListener('online', function () {
+      processSyncQueue();
     });
   }
 
@@ -2061,6 +2876,7 @@ import * as XLSX from 'xlsx';
     dom.drawFeedback = document.getElementById('draw-feedback');
 
     dom.settingsModal = document.getElementById('settings-modal');
+    dom.settingsSyncPill = document.getElementById('settings-sync-pill');
     dom.closeSettingsBtn = document.getElementById('close-settings-btn');
     dom.settingsToast = document.getElementById('settings-toast');
     dom.paneEmployees = document.getElementById('settings-pane-employees');
@@ -2095,6 +2911,20 @@ import * as XLSX from 'xlsx';
     dom.confettiToggle = document.getElementById('confetti-toggle');
     dom.gmRosterTbody = document.getElementById('gm-roster-tbody');
     dom.gmRosterEmpty = document.getElementById('gm-roster-empty');
+
+    dom.sheetsSyncBadge = document.getElementById('sheets-sync-badge');
+    dom.sheetsConfigForm = document.getElementById('sheets-config-form');
+    dom.sheetsWebAppUrl = document.getElementById('sheets-webapp-url');
+    dom.sheetsSharedSecret = document.getElementById('sheets-shared-secret');
+    dom.sheetsSpreadsheetUrl = document.getElementById('sheets-spreadsheet-url');
+    dom.sheetsLastSync = document.getElementById('sheets-last-sync');
+    dom.sheetsPendingCount = document.getElementById('sheets-pending-count');
+    dom.sheetsSyncAlert = document.getElementById('sheets-sync-alert');
+    dom.sheetsSaveConfigBtn = document.getElementById('sheets-save-config-btn');
+    dom.sheetsTestBtn = document.getElementById('sheets-test-btn');
+    dom.sheetsSyncNowBtn = document.getElementById('sheets-sync-now-btn');
+    dom.sheetsBackupNowBtn = document.getElementById('sheets-backup-now-btn');
+    dom.sheetsViewLink = document.getElementById('sheets-view-link');
 
     dom.recordsSummary = document.getElementById('records-summary');
     dom.recordsGroupFilter = document.getElementById('records-group-filter');
@@ -2133,6 +2963,8 @@ import * as XLSX from 'xlsx';
     var store = readStore();
     uiState.activeGroup = store.settings.selectedGroup || 'A';
     renderStage();
+    populateSheetsConfigInputs();
+    processSyncQueue();
   }
 
   if (document.readyState === 'loading') {
