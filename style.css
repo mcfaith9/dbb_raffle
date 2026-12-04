@@ -37,17 +37,27 @@
   --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-body: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --font-christmas: 'Christmas Bell', 'Mountains of Christmas', cursive;
+  --font-christmas: 'Christmas Mallow Demo', cursive;
   --font-stage-festive: 'Mountains of Christmas', 'Lobster', cursive;
+  --font-craft: 'Craft Xmas - Personal Use', cursive;
 }
 
 @font-face {
-  font-family: 'Christmas Bell';
-  src: url('/fonts/Christmas-Bell.otf') format('opentype');
+  font-family: 'Christmas Mallow Demo';
+  src: url('/fonts/Christmas Mallow Demo.ttf') format('opentype');
   font-weight: normal;
   font-style: normal;
   font-display: swap;
 }
+
+@font-face {
+  font-family: 'Craft Xmas - Personal Use';
+  src: url('/fonts/CraftXmasDEMO.otf') format('opentype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
 
 .christmas-font {
   font-family: var(--font-christmas);
@@ -92,13 +102,17 @@ body {
 }
 
 body {
-  background-image: radial-gradient(
-      circle at 50% 45%,
-      var(--active-soft) 0%,
-      rgba(7, 11, 20, 0) 58%
+  background:
+    linear-gradient(
+      rgba(5, 15, 12, 0.78),
+      rgba(5, 15, 12, 0.88)
     ),
-    linear-gradient(180deg, #070b14 0%, #0b1120 100%);
-  transition: background-image 300ms ease;
+    url('/images/bg.jpg');
+
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
 }
 
 .mono {
@@ -145,12 +159,13 @@ body {
 
 .brand-title {
   font-family: var(--font-christmas);
-  font-size: clamp(1.75rem, 2.5vw, 2.3rem);
+  font-size: 1rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   color: var(--text-primary);
   text-align: center;
   white-space: nowrap;
+  margin-top: 2px;
 }
 
 .header-right {
@@ -316,7 +331,7 @@ body {
   background: transparent;
   border: none;
   color: var(--text-primary);
-  font-family: var(--font-stage-festive);
+  font-family: var(--font-body);
   font-size: 17px;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -380,7 +395,7 @@ body {
   border-radius: 8px;
   cursor: pointer;
   color: var(--text-primary);
-  font-family: var(--font-stage-festive);
+  font-family: var(--font-body);
   font-size: 16.5px;
   font-weight: 700;
   transition: background-color 120ms ease;
@@ -396,7 +411,7 @@ body {
 }
 
 .combobox-option-meta {
-  font-family: var(--font-stage-festive);
+  font-family: var(--font-body);
   font-size: 14.5px;
   font-weight: 700;
   color: var(--text-secondary);
@@ -429,7 +444,7 @@ body {
 }
 
 .selected-employee-name {
-  font-family: var(--font-stage-festive);
+  font-family: var(--font-body);
   font-size: clamp(1.85rem, 3.2vw, 2.75rem);
   font-weight: 700;
   letter-spacing: 0.03em;
@@ -439,7 +454,7 @@ body {
 }
 
 .selected-employee-meta {
-  font-family: var(--font-stage-festive);
+  font-family: var(--font-body);
   font-size: 17px;
   font-weight: 700;
   color: var(--text-secondary);
@@ -822,7 +837,7 @@ body {
 .machine-group-kicker {
   position: relative;
   z-index: 3;
-  font-family: var(--font-stage-festive);
+  font-family: var(--font-body);
   font-size: 16px;
   font-weight: 700;
   letter-spacing: 0.16em;
@@ -833,8 +848,8 @@ body {
 .randomizer-number.mono {
   position: relative;
   z-index: 3;
-  font-family: var(--font-stage-festive);
-  font-size: clamp(4.75rem, 10.8vw, 9rem);
+  font-family: var(--font-craft);
+  font-size: 7rem;
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.04em;
@@ -856,7 +871,7 @@ body {
 .machine-status-caption {
   position: relative;
   z-index: 3;
-  font-family: var(--font-stage-festive);
+  font-family: var(--font-body);
   font-size: 17px;
   font-weight: 700;
   color: var(--text-secondary);
@@ -913,7 +928,7 @@ body {
 .draw-feedback {
   margin: 0;
   min-height: 20px;
-  font-family: var(--font-stage-festive);
+  font-family: var(--font-body);
   font-size: 16.5px;
   font-weight: 700;
   color: var(--text-secondary);
