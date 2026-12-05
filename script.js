@@ -862,20 +862,16 @@ import * as XLSX from 'xlsx';
         dom.stageEmployeeName.textContent = selectedEmployee.name;
 
         if (selectedEmployee.raffleNumber) {
-          dom.stageEmployeeMeta.textContent =
-            'Group ' + group + ' · Already Assigned';
+          dom.stageEmployeeMeta.textContent ='Already Assigned';
           dom.randomizerMachine.classList.remove('is-idle', 'is-spinning');
           dom.randomizerNumber.textContent = selectedEmployee.raffleNumber;
-          dom.machineCaption.textContent =
-            'Permanent number assigned on ' + formatTimestamp(selectedEmployee.assignedAt);
+          dom.machineCaption.textContent = '';
           dom.drawBtn.disabled = false;
           dom.drawBtn.textContent = 'GET MY RAFFLE NUMBER';
-          dom.drawFeedback.textContent =
-            'Assigned raffle number: ' + selectedEmployee.raffleNumber;
+          dom.drawFeedback.textContent = '';
           dom.drawFeedback.className = 'draw-feedback is-highlight';
         } else {
-          dom.stageEmployeeMeta.textContent =
-            'Group ' + group + ' · Registered & Ready to Draw';
+          dom.stageEmployeeMeta.textContent = 'Registered & Ready to Draw';
           dom.randomizerMachine.classList.add('is-idle');
           dom.randomizerMachine.classList.remove('is-spinning', 'is-revealed');
           dom.randomizerNumber.textContent = group + '-000';
@@ -1140,7 +1136,7 @@ import * as XLSX from 'xlsx';
 
     dom.randomizerMachine.classList.remove('is-idle', 'is-revealed');
     dom.randomizerMachine.classList.add('is-spinning');
-    dom.machineCaption.textContent = 'Selecting a unique number from Group ' + employee.group + '...';
+    dom.machineCaption.textContent = 'Selecting your raffle number';
     dom.drawFeedback.textContent = 'Spinning raffle pool for ' + employee.name + '...';
     dom.drawFeedback.className = 'draw-feedback';
 
@@ -1192,8 +1188,7 @@ import * as XLSX from 'xlsx';
     dom.randomizerMachine.classList.add('is-revealed');
     dom.randomizerNumber.classList.remove('is-tick');
     dom.randomizerNumber.textContent = employee.raffleNumber;
-    dom.machineCaption.textContent =
-      'Permanently assigned to ' + employee.name + ' · ' + formatTimestamp(employee.assignedAt);
+    dom.machineCaption.textContent = 'Merry Christmas';
 
     dom.stageEmployeeName.textContent = employee.name;
     dom.stageEmployeeMeta.textContent = 'Group ' + employee.group + ' · Assigned';

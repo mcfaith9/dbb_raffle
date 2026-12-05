@@ -362,6 +362,10 @@ body {
   font-size: 13px;
   flex-shrink: 0;
 }
+.drop-down-btn,
+.combobox-toggle-btn {
+  font-size: 30px;
+}
 
 .combobox-clear-btn:hover,
 .combobox-toggle-btn:hover {
@@ -848,7 +852,7 @@ body {
 .randomizer-number.mono {
   position: relative;
   z-index: 3;
-  font-family: var(--font-craft);
+  /*font-family: var(--font-craft);*/
   font-size: 7rem;
   font-weight: 700;
   line-height: 1;
